@@ -4,14 +4,12 @@ import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { profile, stats } from "@/data/profile";
 import { useIntroDone } from "@/lib/hooks";
 import { CountUp, Magnetic } from "./fx";
-import { Helmet } from "./Helmet";
+import { Helmet3D } from "./Helmet3D";
 
 export function Hero() {
   const go = useIntroDone();
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
-  const rx = useSpring(useTransform(my, [-1, 1], [10, -10]), { stiffness: 120, damping: 14 });
-  const ry = useSpring(useTransform(mx, [-1, 1], [-14, 14]), { stiffness: 120, damping: 14 });
   const tx = useSpring(useTransform(mx, [-1, 1], [-18, 18]), { stiffness: 80, damping: 16 });
 
   return (
@@ -108,11 +106,9 @@ export function Hero() {
           initial={{ opacity: 0, x: 120, rotate: 8 }}
           animate={go ? { opacity: 1, x: 0, rotate: 0 } : {}}
           transition={{ duration: 1, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mx-auto w-full max-w-lg [perspective:900px]"
+          className="relative mx-auto w-full max-w-lg"
         >
-          <motion.div style={{ rotateX: rx, rotateY: ry }} className="helmet-float">
-            <Helmet className="h-auto w-full drop-shadow-[0_30px_40px_rgba(20,20,23,0.25)]" />
-          </motion.div>
+          <Helmet3D play={go} />
           <div className="mt-2 flex items-center justify-between border-t-2 border-carbon pt-3 font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
             <span>Driver · Eahiya A</span>
             <span className="text-rosso">#{profile.number}</span>

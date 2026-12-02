@@ -32,7 +32,7 @@ The site does more than describe data work. It runs some in the browser: a lap o
 | Section | What it shows |
 |---|---|
 | **Intro** | Five start lights with synthesized beeps; particles then assemble into the name |
-| **Lights Out** (hero) | An original #13 helmet that tilts with the pointer, a letter-by-letter title and count-up stats |
+| **Lights Out** (hero) | An original #13 helmet in real-time 3D (follows the pointer, drag to spin), a letter-by-letter title and count-up stats |
 | **Driver Profile** | Background, education and a spec sheet |
 | **Data Lab** | A physics-based telemetry simulation with a track map and scrubbable charts |
 | **The Lap, Sculpted** | The same lap in 3D: a wall whose height is speed. Scroll rides along in a chase cam, then pulls out to an orbiting overview |
@@ -61,6 +61,16 @@ A fictional 4 km circuit, *Circuito 13*, is generated and driven entirely in the
 5. **Channels:** speed, throttle, brake, gear and elapsed time, plus sector splits and the apex speed of each corner.
 
 Visitors can scrub through the lap by hovering or dragging over the charts. The car on the track map and the HUD follow in sync.
+
+### The #13 helmet, in 3D
+
+The hero helmet is modelled entirely in code (`src/lib/helmet3d.ts`), with no model files:
+
+- **Shell:** a sphere is reshaped into a race-helmet shell, with a longer crown, a flatter face, a forward chin bar, a jaw arch and a lower nape.
+- **Livery:** painted pixel by pixel into a texture from 3D surface directions. It has a centre stripe, a carbon jaw band with pinstripes, #13 roundels on both sides and the name.
+- **Materials:** clear-coat paint and an iridescent, smoked wraparound visor with rounded ends, lit by a studio environment map.
+- **Parts:** visor seals and pivots, a rear spoiler, top intakes, chin vents and a neck roll.
+- **Behaviour:** it spins in after the start lights, follows the pointer and can be dragged to spin with momentum. The SVG helmet shows until three.js is ready, and stays for devices without WebGL.
 
 ### The Lap, Sculpted: telemetry in 3D
 
@@ -161,7 +171,7 @@ src/
 │   ├── Hero.tsx  Profile.tsx  DataLab.tsx  PitWall.tsx
 │   ├── Garage.tsx  StrategyLab.tsx  ReactionTest.tsx
 │   ├── Season.tsx  GithubStats.tsx  Contact.tsx  Footer.tsx
-│   ├── Intro.tsx  Helmet.tsx  RaceLine.tsx  Dashboard.tsx
+│   ├── Intro.tsx  Helmet.tsx  Helmet3D.tsx  RaceLine.tsx  Dashboard.tsx
 │   ├── DriveGame.tsx  EngineerChat.tsx  Extras.tsx  fx.tsx  Sculpture.tsx
 │   └── Nav.tsx  ui.tsx
 ├── data/
@@ -171,6 +181,7 @@ src/
     ├── strategy.ts        # tyre model + strategy optimiser
     ├── github.ts          # cached GitHub stats
     ├── sculpture.ts       # three.js telemetry sculpture
+    ├── helmet3d.ts        # procedural 3D helmet
     ├── knowledge.ts       # race-engineer prompt + offline answers
     ├── sound.ts           # Web Audio synth
     └── hooks.ts           # intro / sound / toast stores
