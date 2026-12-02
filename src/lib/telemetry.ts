@@ -56,10 +56,17 @@ export const LAT_G = 4.2 * 9.81; // lateral grip (aero-heavy car)
 export const ACC = 11; // m/s² traction-limited acceleration (simplified)
 export const BRK = 42; // m/s² braking
 
+/** Top speed (km/h) of each gear at the 12,000 rpm shift point. Index = gear. */
+export const GEAR_TOPS = [0, 95, 135, 170, 205, 240, 275, 305, 350];
+
 export function gearFor(kmh: number) {
-  const tops = [0, 95, 135, 170, 205, 240, 275, 305, 999];
-  for (let g = 1; g < tops.length; g++) if (kmh <= tops[g]) return g;
+  for (let g = 1; g < GEAR_TOPS.length - 1; g++) if (kmh <= GEAR_TOPS[g]) return g;
   return 8;
+}
+
+/** Engine rpm for a speed, for shift lights and the engine sound. */
+export function rpmFor(kmh: number, gear = gearFor(kmh)) {
+  return Math.max(4200, Math.min(12500, (12000 * kmh) / GEAR_TOPS[gear]));
 }
 
 let cached: Lap | null = null;

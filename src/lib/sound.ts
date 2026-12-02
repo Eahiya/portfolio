@@ -5,13 +5,15 @@
 // Browsers only allow audio after a user gesture; `unlock()` is called on the
 // first click/keypress (the intro "Start engine" button does it explicitly).
 
+import { createEngine } from "./engine-audio";
+
 const KEY = "eahiya-sound";
 const ENGINE_KEY = "eahiya-engine";
 type Listener = () => void;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let engine: { o1: OscillatorNode; o2: OscillatorNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
+let engine: ReturnType<typeof createEngine> | null = null;
 let enabled = true;
 let engineOn = true;
 let loaded = false;
@@ -25,6 +27,15 @@ function load() {
     if (v === "off") enabled = false;
     if (localStorage.getItem(ENGINE_KEY) === "off") engineOn = false;
   } catch {}
+}
+
+function getEngine() {
+  if (!ctx || !master) return null;
+  if (!engine) {
+    engine = createEngine(ctx, master);
+    engine.setAudible(engineOn);
+  }
+  return engine;
 }
 
 function emit() {
@@ -51,7 +62,7 @@ export const sound = {
     try {
       localStorage.setItem(ENGINE_KEY, v ? "on" : "off");
     } catch {}
-    if (!v && engine && ctx) engine.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    engine?.setAudible(v);
     emit();
   },
   isUnlocked() {
@@ -111,66 +122,48 @@ export const sound = {
     setTimeout(() => sound.beep(950, 0.08, "square", 0.04), 70);
   },
 
-  /** Lights-out launch: a fast rev sweep with noise. */
+  /** Lights-out launch: revs on the grid, launch and two upshifts. */
   launch() {
     if (!ctx || !master || !enabled || !engineOn) return;
-    const t = ctx.currentTime;
-    const o = ctx.createOscillator();
-    const o2 = ctx.createOscillator();
-    const f = ctx.createBiquadFilter();
-    const g = ctx.createGain();
-    o.type = "sawtooth";
-    o2.type = "square";
-    f.type = "lowpass";
-    f.frequency.setValueAtTime(600, t);
-    f.frequency.exponentialRampToValueAtTime(3200, t + 1.1);
-    o.frequency.setValueAtTime(70, t);
-    o.frequency.exponentialRampToValueAtTime(330, t + 1.0);
-    o.frequency.exponentialRampToValueAtTime(180, t + 1.15);
-    o.frequency.exponentialRampToValueAtTime(360, t + 1.9);
-    o2.frequency.setValueAtTime(35, t);
-    o2.frequency.exponentialRampToValueAtTime(165, t + 1.0);
-    o2.frequency.exponentialRampToValueAtTime(90, t + 1.15);
-    o2.frequency.exponentialRampToValueAtTime(180, t + 1.9);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.09, t + 0.05);
-    g.gain.setValueAtTime(0.09, t + 1.6);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.3);
-    o.connect(f);
-    o2.connect(f);
-    f.connect(g).connect(master);
-    o.start(t);
-    o2.start(t);
-    o.stop(t + 2.4);
-    o2.stop(t + 2.4);
+    getEngine()?.launch();
   },
 
-  /** Continuous engine note. level 0..1 (0 = silent). */
-  engine(level: number) {
+  /**
+   * Continuous engine. level = speed / 340 km/h (0 = silent).
+   * throttle 0..1 drives tone, exhaust noise and overrun crackle.
+   */
+  engine(level: number, throttle?: number) {
     if (!ctx || !master) return;
-    if (!engine) {
-      const o1 = ctx.createOscillator();
-      const o2 = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-      o1.type = "sawtooth";
-      o2.type = "square";
-      filter.type = "lowpass";
-      filter.frequency.value = 900;
-      gain.gain.value = 0;
-      o1.connect(filter);
-      o2.connect(filter);
-      filter.connect(gain).connect(master);
-      o1.start();
-      o2.start();
-      engine = { o1, o2, gain, filter };
-    }
+    if (!engineOn && !engine) return;
+    getEngine()?.update(Math.max(0, level) * 340, throttle);
+  },
+
+  /** Tyres sliding / running wide into the run-off. */
+  skid(dur = 0.7) {
+    if (!ctx || !master || !enabled) return;
     const t = ctx.currentTime;
-    const l = Math.max(0, Math.min(1, level));
-    const f = 55 + l * 260;
-    engine.o1.frequency.setTargetAtTime(f, t, 0.06);
-    engine.o2.frequency.setTargetAtTime(f / 2, t, 0.06);
-    engine.filter.frequency.setTargetAtTime(500 + l * 2600, t, 0.08);
-    engine.gain.gain.setTargetAtTime(enabled && engineOn ? (l < 0.02 ? 0 : 0.012 + l * 0.045) : 0, t, 0.12);
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 6;
+    bp.frequency.setValueAtTime(1500, t);
+    bp.frequency.linearRampToValueAtTime(900, t + dur);
+    const rumble = ctx.createBiquadFilter();
+    rumble.type = "lowpass";
+    rumble.frequency.value = 260;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.09, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.25, t);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(bp).connect(g).connect(master);
+    src.connect(rumble).connect(g2).connect(master);
+    src.start(t);
   },
 };
