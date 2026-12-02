@@ -250,7 +250,7 @@ export function createSculpture(
   const smooth = (x: number) => x * x * (3 - 2 * x);
 
   function frame(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // rAF time can precede start()'s timestamp
     last = now;
 
     const chase = Math.min(1, progress / CHASE_END);
@@ -273,7 +273,7 @@ export function createSculpture(
     const dir = tangent(i, 3, 1);
     car.position.copy(p);
     car.lookAt(p.clone().add(dir));
-    const sample = samples[i % N];
+    const sample = samples[((i % N) + N) % N];
     (car.getObjectByName("rain") as THREE.Mesh).visible = sample.brake > 0 || Math.floor(now / 120) % 2 === 0;
 
     // pillar + pip at current wall height
