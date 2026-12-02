@@ -118,7 +118,7 @@ The engine is synthesised with the Web Audio API, with no audio files (`src/lib/
 - **Gear changes:** upshifts cut the ignition with a crack, and downshifts blip the revs.
 - **Lifting off:** lifting at high revs gives overrun crackle.
 
-Scrolling the page drives the same engine, and so does the Hot Lap. The Engine switch in the nav turns it off.
+The engine only plays when the visitor asks for it: the "Start engine" button in the intro and the Hot Lap game. Scrolling the page is silent. The Engine switch in the nav turns it off.
 
 ### AI race engineer
 

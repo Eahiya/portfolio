@@ -21,11 +21,6 @@ export function Dashboard() {
   const inLap = useSectionInView("hot-lap");
   const in3d = useSectionInView("sculpture", 0.05);
   const inGame = inLap || in3d;
-  // the Hot Lap drives the engine sound itself while it's on screen
-  const lapRef = useRef(inLap);
-  useEffect(() => {
-    lapRef.current = inLap;
-  }, [inLap]);
   const soundOn = useSoundEnabled();
   const [open, setOpen] = useState(true);
   const [drs, setDrs] = useState(false);
@@ -56,7 +51,6 @@ export function Dashboard() {
     let lastY = window.scrollY;
     let lastT = performance.now();
     let vSmooth = 0; // scroll speed, smoothed: wheels and trackpads report in jerky steps
-    let thr = 0;
     let raf = 0;
     let frame = 0;
     const corners = [...lap.corners].sort((a, b) => a.d - b.d);
@@ -75,9 +69,6 @@ export function Dashboard() {
       if (speedRef.current < 0.5) speedRef.current = 0;
       const sp = speedRef.current;
 
-      // scrolling harder = on the throttle, easing off = lift; smoothed so it doesn't flicker
-      thr += ((target > sp + 3 ? 1 : target < sp - 10 ? 0 : 0.45) - thr) * (1 - Math.exp(-dt / 220));
-      if (sound.isUnlocked() && !lapRef.current) sound.engine(sp / 340, thr);
       if (linesRef.current) linesRef.current.style.opacity = String(Math.max(0, Math.min(0.9, (sp - 110) / 200)));
 
       if (frame++ % 3 === 0) {
@@ -108,7 +99,6 @@ export function Dashboard() {
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
-      if (sound.isUnlocked()) sound.engine(0);
     };
   }, [lap, drs]);
 
