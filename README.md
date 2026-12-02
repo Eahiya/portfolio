@@ -66,10 +66,10 @@ Visitors can scrub through the lap by hovering or dragging over the charts. The 
 
 The hero helmet is modelled entirely in code (`src/lib/helmet3d.ts`), with no model files:
 
-- **Shell:** a sphere is reshaped into a race-helmet shell, with a longer crown, a flatter face, a forward chin bar, a jaw arch and a lower nape.
-- **Livery:** painted pixel by pixel into a texture from 3D surface directions. It has a centre stripe, a carbon jaw band with pinstripes, #13 roundels on both sides and the name.
-- **Materials:** clear-coat paint and an iridescent, smoked wraparound visor with rounded ends, lit by a studio environment map.
-- **Parts:** visor seals and pivots, a rear spoiler, top intakes, chin vents and a neck roll.
+- **Shell:** proportioned like a closed-face F1 helmet. It has a round crown, a tall face, a rounded chin bar and a flat bottom edge that rises toward the chin.
+- **Livery:** painted pixel by pixel into a texture from 3D surface directions. Following F1 convention, stripe bands frame the visor. There's a centre stripe over the crown, #13 roundels on both sides and the name on the lower band.
+- **Visor:** a large, near-flush smoked visor with rounded ends and a sun strip across the top, plus chrome side pivots, a rubber seal and a lock button.
+- **Finish:** clear-coat paint lit by a studio environment map, with a rubber neck roll along the bottom edge.
 - **Behaviour:** it spins in after the start lights, follows the pointer and can be dragged to spin with momentum. The SVG helmet shows until three.js is ready, and stays for devices without WebGL.
 
 ### The Lap, Sculpted: telemetry in 3D
@@ -115,7 +115,7 @@ A bonus reaction test reproduces the start-light sequence with a random hold tim
 
 ### Details
 
-- **Sound:** engine note, start-light beeps and radio clicks are all synthesized with the Web Audio API (no audio files). Use the toggle on the dashboard, or in the header on mobile, to mute.
+- **Sound:** engine note, start-light beeps and radio clicks are all synthesized with the Web Audio API (no audio files). The header has an **Engine on/off** switch for the engine note alone, and a speaker button to mute everything; on mobile both are in the header and menu. Choices are remembered.
 - **Pit-stop transitions:** navigation links wipe the screen with a carbon "Box · Box" panel before jumping to the section.
 - **Easter eggs:** type `13`, `box` or `drs`, or enter the Konami code.
 - **Accessibility:** respects `prefers-reduced-motion`. With it on, the intro, wipes, cursor and particle effects are skipped. Game keys only work after you click the game, so they never hijack page scrolling.

@@ -6,12 +6,14 @@
 // first click/keypress (the intro "Start engine" button does it explicitly).
 
 const KEY = "eahiya-sound";
+const ENGINE_KEY = "eahiya-engine";
 type Listener = () => void;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let engine: { o1: OscillatorNode; o2: OscillatorNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
 let enabled = true;
+let engineOn = true;
 let loaded = false;
 const listeners = new Set<Listener>();
 
@@ -21,6 +23,7 @@ function load() {
   try {
     const v = localStorage.getItem(KEY);
     if (v === "off") enabled = false;
+    if (localStorage.getItem(ENGINE_KEY) === "off") engineOn = false;
   } catch {}
 }
 
@@ -36,6 +39,20 @@ export const sound = {
   isEnabled() {
     load();
     return enabled;
+  },
+  /** Engine note on/off, independent of the other sounds (beeps, radio). */
+  isEngineEnabled() {
+    load();
+    return engineOn;
+  },
+  setEngineEnabled(v: boolean) {
+    load();
+    engineOn = v;
+    try {
+      localStorage.setItem(ENGINE_KEY, v ? "on" : "off");
+    } catch {}
+    if (!v && engine && ctx) engine.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    emit();
   },
   isUnlocked() {
     return !!ctx && ctx.state === "running";
@@ -96,7 +113,7 @@ export const sound = {
 
   /** Lights-out launch: a fast rev sweep with noise. */
   launch() {
-    if (!ctx || !master || !enabled) return;
+    if (!ctx || !master || !enabled || !engineOn) return;
     const t = ctx.currentTime;
     const o = ctx.createOscillator();
     const o2 = ctx.createOscillator();
@@ -154,6 +171,6 @@ export const sound = {
     engine.o1.frequency.setTargetAtTime(f, t, 0.06);
     engine.o2.frequency.setTargetAtTime(f / 2, t, 0.06);
     engine.filter.frequency.setTargetAtTime(500 + l * 2600, t, 0.08);
-    engine.gain.gain.setTargetAtTime(enabled ? (l < 0.02 ? 0 : 0.012 + l * 0.045) : 0, t, 0.12);
+    engine.gain.gain.setTargetAtTime(enabled && engineOn ? (l < 0.02 ? 0 : 0.012 + l * 0.045) : 0, t, 0.12);
   },
 };
