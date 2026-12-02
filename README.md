@@ -3,7 +3,7 @@
 # Eahiya A — Portfolio `#13`
 
 **A Formula 1-inspired portfolio for an AI/ML engineer and data scientist.**
-A cinematic start sequence · a racing line you drive by scrolling · a 3D telemetry sculpture · a playable hot lap against an optimal ghost · an AI race engineer · physics-based telemetry · live GitHub timing.
+A cinematic start sequence · a racing line you drive by scrolling · a 3D telemetry sculpture · a playable 3D hot lap against an optimal ghost · an AI race engineer · physics-based telemetry · live GitHub timing.
 
 ![Next.js](https://img.shields.io/badge/Next.js_16-141417?style=flat-square&logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-141417?style=flat-square&logo=react&logoColor=61DAFB)
@@ -38,7 +38,7 @@ The site does more than describe data work. It runs some in the browser: a lap o
 | **The Lap, Sculpted** | The same lap in 3D: a wall whose height is speed. Scroll rides along in a chase cam, then pulls out to an orbiting overview |
 | **Pit Wall** | Skills shown as telemetry channels |
 | **The Garage** | Projects shown as car setup sheets |
-| **Hot Lap** | A playable lap of Circuito 13 against a ghost car driving the optimal lap |
+| **Hot Lap** | A playable 3D lap of Circuito 13 against a ghost car driving the optimal lap |
 | **Beat the Strategist** | An interactive pit-strategy game and a reaction-time start test |
 | **Season Review** | An awards podium, the certification classification and a timeline |
 | **Live Timing** | GitHub stats pulled from the GitHub API and refreshed hourly |
@@ -87,7 +87,15 @@ The Data Lab's lap, built in WebGL with three.js (`src/lib/sculpture.ts`):
 
 ![Hot Lap](docs/hot-lap.png)
 
-The Data Lab's physics become a game (`src/components/DriveGame.tsx`). Hold ↑ / W for throttle and ↓ / S / Space to brake, or use the on-screen pedals on touch screens. A ghost car drives the optimal lap. Go more than 5% over a corner's grip limit and you run wide, losing speed and taking an incident. A live speed trace compares you with the ghost, and your best lap is saved in the browser.
+The Data Lab's physics become a 3D driving game (`src/components/DriveGame.tsx`, scene in `src/lib/race3d.ts`). Steering is automatic and you work the pedals: hold ↑ / W for throttle and ↓ / S / Space to brake, or use the on-screen pedals on touch screens. Press C (or the Cam button) to switch between the chase cam and an onboard T-cam.
+
+- **The circuit:** built from the lap data, with red-and-white kerbs and barriers at the corners, run-off, floodlights, corner boards showing the optimal minimum speed, and 3-2-1 braking boards before each braking point. Braking zones are faintly tinted on the asphalt.
+- **The start:** a gantry over the track lights up with the countdown.
+- **The ghost:** a translucent car drives the optimal lap beside you, so you can see exactly where it gains.
+- **Track limits:** go more than 5% over a corner's grip limit and the car slides wide into the run-off, the camera shakes, you lose speed and take an incident.
+- **Feel:** the field of view widens with speed, the car pitches under braking and acceleration, and the rain light flashes under heavy braking.
+- **HUD:** a minimap, a live speed trace against the ghost, a BRAKE warning, and your best lap saved in the browser.
+- **Performance:** three.js loads only as the section gets close, and the 3D view renders only while on screen. Devices without WebGL get the original 2D track map.
 
 ### AI race engineer
 
@@ -181,6 +189,7 @@ src/
     ├── strategy.ts        # tyre model + strategy optimiser
     ├── github.ts          # cached GitHub stats
     ├── sculpture.ts       # three.js telemetry sculpture
+    ├── race3d.ts          # 3D scene for the Hot Lap
     ├── helmet3d.ts        # procedural 3D helmet
     ├── knowledge.ts       # race-engineer prompt + offline answers
     ├── sound.ts           # Web Audio synth

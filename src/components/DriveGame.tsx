@@ -9,6 +9,7 @@ type Phase = "idle" | "countdown" | "running" | "done";
 const BEST = "eahiya-best-lap";
 const GRIP_MARGIN = 1.05; // you can carry 5% more than the ghost's line before losing it
 const SECTOR_COLORS = ["#8b3fd9", "#14a44d", "#e8b100"];
+type Race = ReturnType<typeof import("@/lib/race3d")["createRace"]>;
 
 function idxAtTime(samples: Sample[], t: number) {
   let lo = 0,
@@ -32,6 +33,12 @@ export function DriveGame() {
   const keys = useRef({ gas: false, brake: false });
   const st = useRef({ s: 0, v: 0, t: 0, incidents: 0, flash: 0, trace: [] as { s: number; v: number }[], armed: false });
   const phaseRef = useRef<Phase>("idle");
+  const view3dRef = useRef<HTMLCanvasElement>(null);
+  const race = useRef<Race | null>(null);
+  const lightsRef = useRef(0);
+  const visibleRef = useRef(false);
+  const [ready3d, setReady3d] = useState(false);
+  const [cam, setCam] = useState<"chase" | "onboard">("chase");
 
   const [phase, setPhaseState] = useState<Phase>("idle");
   const [lights, setLights] = useState(0);
@@ -63,7 +70,7 @@ export function DriveGame() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = cv.parentElement!.clientWidth;
     const { bounds } = lap;
-    const pad = 28;
+    const pad = W < 400 ? 10 : 28;
     const sc = (W - pad * 2) / (bounds.maxX - bounds.minX);
     const H = Math.round((bounds.maxY - bounds.minY) * sc + pad * 2);
     cv.width = W * dpr;
@@ -74,6 +81,8 @@ export function DriveGame() {
     tr.height = 90 * dpr;
     tr.style.height = "90px";
     tr.getContext("2d")!.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const v3 = view3dRef.current;
+    if (v3) race.current?.resize(v3.clientWidth, v3.clientHeight);
     geo.current = {
       W,
       H,
@@ -90,14 +99,17 @@ export function DriveGame() {
     setResult(null);
     setPhase("countdown");
     setLights(0);
+    lightsRef.current = 0;
     [1, 2, 3].forEach((i) =>
       setTimeout(() => {
         setLights(i);
+        lightsRef.current = i;
         sound.beep(660, 0.14, "sine", 0.12);
       }, i * 450)
     );
     setTimeout(() => {
       setLights(0);
+      lightsRef.current = 0;
       sound.beep(1320, 0.2, "sine", 0.12);
       st.current.v = samples[0].speed / 3.6; // flying lap, same as the ghost
       setPhase("running");
@@ -116,6 +128,8 @@ export function DriveGame() {
       } else if (["arrowdown", "s", " "].includes(k)) {
         keys.current.brake = true;
         e.preventDefault();
+      } else if (k === "c") {
+        setCam(race.current?.toggleCamera() ?? "chase");
       } else if (k === "escape") {
         st.current.armed = false;
       }
@@ -138,6 +152,7 @@ export function DriveGame() {
     const el = wrapRef.current;
     if (!el) return;
     const io = new IntersectionObserver(([e]) => {
+      visibleRef.current = e.isIntersecting;
       if (!e.isIntersecting) {
         st.current.armed = false;
         keys.current = { gas: false, brake: false };
@@ -146,6 +161,48 @@ export function DriveGame() {
     io.observe(el);
     return () => io.disconnect();
   }, []);
+
+  // ---- 3D view: loaded when the section gets close, 2D map stays as minimap/fallback
+  useEffect(() => {
+    const el = wrapRef.current;
+    const cv = view3dRef.current;
+    if (!el || !cv) return;
+    let cancelled = false;
+    const boot = async () => {
+      try {
+        const probe = document.createElement("canvas");
+        if (!probe.getContext("webgl2") && !probe.getContext("webgl")) return;
+        const { createRace } = await import("@/lib/race3d");
+        if (cancelled) return;
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        race.current = createRace(cv, lap, { reducedMotion });
+        setReady3d(true);
+      } catch (e) {
+        console.error("[race3d]", e);
+      }
+    };
+    const near = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          near.disconnect();
+          void boot();
+        }
+      },
+      { rootMargin: "700px 0px" }
+    );
+    near.observe(el);
+    return () => {
+      cancelled = true;
+      near.disconnect();
+      race.current?.dispose();
+      race.current = null;
+    };
+  }, [lap]);
+
+  // re-measure once the 3D view takes over (the 2D map shrinks to a minimap)
+  useEffect(() => {
+    if (ready3d) layout();
+  }, [ready3d, layout]);
 
   // ---- main loop --------------------------------------------------------
   useEffect(() => {
@@ -163,7 +220,7 @@ export function DriveGame() {
     };
 
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       const S = st.current;
       const running = phaseRef.current === "running";
@@ -215,8 +272,9 @@ export function DriveGame() {
         g.clearRect(0, 0, W, H);
         g.lineJoin = "round";
         g.lineCap = "round";
+        const z = Math.max(0.45, Math.min(1, W / 650));
         g.strokeStyle = "#2c2c33";
-        g.lineWidth = 22;
+        g.lineWidth = 22 * z;
         g.beginPath();
         samples.forEach((p, k) => (k ? g.lineTo(px(p.x), py(p.y)) : g.moveTo(px(p.x), py(p.y))));
         g.closePath();
@@ -255,9 +313,11 @@ export function DriveGame() {
         g.fillStyle = "#f5f3ef";
         g.fillRect(px(samples[0].x) - 2, py(samples[0].y) - 14, 4, 28);
         // corners
-        g.font = "11px ui-monospace, monospace";
-        g.fillStyle = "#a7a7b0";
-        lap.corners.forEach((c) => g.fillText(c.name, px(c.x) + 14, py(c.y) - 10));
+        if (W >= 400) {
+          g.font = "11px ui-monospace, monospace";
+          g.fillStyle = "#a7a7b0";
+          lap.corners.forEach((c) => g.fillText(c.name, px(c.x) + 14, py(c.y) - 10));
+        }
 
         // ghost
         if (phaseRef.current !== "idle") {
@@ -265,11 +325,11 @@ export function DriveGame() {
           const gp = samples[Math.min(N - 1, gi)];
           g.fillStyle = "rgba(245,243,239,0.35)";
           g.beginPath();
-          g.arc(px(gp.x), py(gp.y), 9, 0, Math.PI * 2);
+          g.arc(px(gp.x), py(gp.y), 9 * z, 0, Math.PI * 2);
           g.fill();
           g.fillStyle = "#f5f3ef";
           g.beginPath();
-          g.arc(px(gp.x), py(gp.y), 4, 0, Math.PI * 2);
+          g.arc(px(gp.x), py(gp.y), 4 * z, 0, Math.PI * 2);
           g.fill();
         }
         // player car (rotated)
@@ -280,6 +340,7 @@ export function DriveGame() {
         g.save();
         g.translate(px(p0.x), py(p0.y));
         g.rotate(ang);
+        g.scale(z, z);
         if (S.flash > 0) {
           g.fillStyle = "rgba(212,0,0,0.35)";
           g.beginPath();
@@ -304,6 +365,19 @@ export function DriveGame() {
         g.closePath();
         g.fill();
         g.restore();
+      }
+
+      // 3D view
+      if (race.current && visibleRef.current) {
+        let ghostS = 0;
+        if (phaseRef.current !== "idle") {
+          const gt = Math.min(S.t, lap.lapTime);
+          const gi = Math.max(1, Math.min(N - 1, idxAtTime(samples, gt)));
+          const a = samples[gi - 1],
+            b = samples[gi];
+          ghostS = a.d + (b.d - a.d) * Math.max(0, Math.min(1, (gt - a.t) / Math.max(1e-6, b.t - a.t)));
+        }
+        race.current.render({ s: S.s, v: S.v, ghostS, flash: S.flash, phase: phaseRef.current, lights: lightsRef.current, dt });
       }
 
       // telemetry trace: ghost vs you
@@ -391,7 +465,7 @@ export function DriveGame() {
           index="05"
           kicker="Hot lap"
           title="Your turn to drive."
-          intro="Same physics as the Data Lab. Hold ↑ / W for throttle, ↓ / S / Space to brake — or use the pedals on touch. Beat the ghost: it drives the mathematically optimal lap, but it leaves 5% of grip on the table."
+          intro="Same physics as the Data Lab, now in 3D. Steering is automatic, you work the pedals: hold ↑ / W for throttle, ↓ / S / Space to brake, C to switch camera, or use the pedals on touch. Beat the ghost car: it drives the mathematically optimal lap, but it leaves 5% of grip on the table."
         />
 
         <Reveal>
@@ -403,11 +477,36 @@ export function DriveGame() {
                 if (phaseRef.current === "idle" || phaseRef.current === "done") start();
               }}
             >
-              <canvas ref={canvasRef} className="block w-full" aria-label="Hot lap track view" role="img" />
+              <canvas
+                ref={view3dRef}
+                className={`block aspect-[4/3] w-full rounded-lg bg-[#17141a] sm:aspect-[16/9] ${ready3d ? "" : "hidden"}`}
+                aria-label="Hot lap, 3D chase view"
+                role="img"
+              />
+              <div
+                className={
+                  ready3d
+                    ? "pointer-events-none absolute left-5 top-5 w-[30%] max-w-[200px] rounded-md border border-line-carbon bg-carbon/70 backdrop-blur-sm"
+                    : ""
+                }
+              >
+                <canvas ref={canvasRef} className="block w-full" aria-label="Hot lap track map" role="img" />
+              </div>
+              {ready3d && phase !== "idle" && (
+                <button
+                  className="absolute right-5 top-5 rounded-md border border-line-carbon bg-carbon/75 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-paper backdrop-blur-sm hover:border-rosso"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCam(race.current?.toggleCamera() ?? "chase");
+                  }}
+                >
+                  Cam: {cam === "chase" ? "Chase" : "Onboard"} <span className="hidden text-on-carbon-muted sm:inline">· C</span>
+                </button>
+              )}
 
               {/* overlays */}
               {phase === "idle" && (
-                <div className="absolute inset-0 grid place-items-center rounded-xl bg-carbon/60 backdrop-blur-[2px]">
+                <div className={`absolute inset-0 grid place-items-center rounded-xl ${ready3d ? "bg-gradient-to-t from-carbon/80 via-carbon/20 to-transparent" : "bg-carbon/60 backdrop-blur-[2px]"}`}>
                   <div className="text-center">
                     <p className="font-mono text-xs uppercase tracking-[0.3em] text-on-carbon-muted">Circuito 13 · 1 lap</p>
                     <p className="mt-3 text-3xl font-black uppercase text-paper md:text-5xl">Click or press ↑ to start</p>
