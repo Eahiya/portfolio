@@ -120,7 +120,12 @@ export function createEngine(ctx: AudioContext, out: AudioNode) {
   [o1, o2, amOsc, noise, turbo].forEach((n) => n.start());
 
   // ---- one-shot pops / cracks (shifts and overrun)
+  // never more than a handful of pops per second, whatever the input does
+  let popTimes: number[] = [];
   const pop = (t: number, vol = 0.5) => {
+    popTimes = popTimes.filter((x) => x > t - 1);
+    if (popTimes.length >= 7) return;
+    popTimes.push(t);
     const src = ctx.createBufferSource();
     src.buffer = noiseBuf;
     const bp = ctx.createBiquadFilter();
@@ -150,7 +155,11 @@ export function createEngine(ctx: AudioContext, out: AudioNode) {
   let gear = 1;
   let rpm = IDLE;
   let thr = 0;
-  let lastThrottle = 0;
+  let sth = 0; // throttle smoothed over ~0.12 s: noisy input must not flip the effects
+  let onFor = 0; // how long the throttle has been held
+  let lastShift = -1;
+  let lastCrackle = -10;
+  let lastBurble = -10;
   let lastT = ctx.currentTime;
   let audible = true;
   let lockUntil = 0;
@@ -167,7 +176,7 @@ export function createEngine(ctx: AudioContext, out: AudioNode) {
     amOsc.frequency.setTargetAtTime(r / 60, now, tau);
     noiseBp.frequency.setTargetAtTime(firing * 2, now, tau);
     turbo.frequency.setTargetAtTime(1900 + rf * 2900, now, 0.15);
-    thr += (throttle - thr) * 0.25;
+    thr += (throttle - thr) * 0.35;
     tone.frequency.setTargetAtTime(800 + thr * 4200 + rf * 2600, now, 0.05);
     drive.gain.setTargetAtTime(1.1 + thr * 1.2, now, 0.05);
     noiseG.gain.setTargetAtTime(0.04 + thr * 0.22, now, 0.05);
@@ -205,26 +214,35 @@ export function createEngine(ctx: AudioContext, out: AudioNode) {
       const dt = Math.max(0.001, now - lastT);
       lastT = now;
       const th = throttle ?? 0.6;
+      const wasOn = sth > 0.6 && onFor > 0.5;
+      sth += (th - sth) * (1 - Math.exp(-dt / 0.12));
+      onFor = sth > 0.6 ? onFor + dt : 0;
 
+      // gears: one change at a time, at least 0.3 s apart (no hunting), unless the revs are out of range
       if (kmh < 2) gear = 1;
       let up = false,
         down = false;
-      while (gear < 8 && kmh > GEAR_TOPS[gear]) {
+      const canShift = now - lastShift > 0.3;
+      if (gear < 8 && kmh > GEAR_TOPS[gear] && (canShift || kmh > GEAR_TOPS[gear] * 1.04)) {
         gear++;
         up = true;
-      }
-      while (gear > 1 && kmh < GEAR_TOPS[gear - 1] * 0.86) {
+      } else if (gear > 1 && kmh < GEAR_TOPS[gear - 1] * 0.86 && (canShift || kmh < GEAR_TOPS[gear - 1] * 0.6)) {
         gear--;
         down = true;
       }
+      if (up || down) lastShift = now;
       const r = Math.max(IDLE, Math.min(LIMIT, (SHIFT * kmh) / GEAR_TOPS[gear]));
-      if (up && th > 0.3) shiftUp(now);
-      if (down) blip(now);
-      // overrun crackle when lifting at high revs, and the odd burble after
-      if (lastThrottle > 0.6 && th < 0.2 && r > 7500) crackle(now, 4 + Math.floor(Math.random() * 4));
-      else if (th < 0.2 && r > 6500 && Math.random() < dt * 2.5) pop(now, 0.3);
-      lastThrottle = th;
-      set(r, th, kmh < 4 ? 0 : 1, up);
+      if (up && sth > 0.5) shiftUp(now);
+      if (down && sth < 0.4) blip(now);
+      // overrun crackle only after a real lift at high revs; the odd burble after that
+      if (wasOn && sth < 0.3 && r > 7500 && now - lastCrackle > 1.5) {
+        crackle(now, 3 + Math.floor(Math.random() * 3));
+        lastCrackle = now;
+      } else if (sth < 0.2 && r > 6500 && now - lastBurble > 0.4 && Math.random() < dt * 1.5) {
+        pop(now, 0.25);
+        lastBurble = now;
+      }
+      set(r, sth, kmh < 4 ? 0 : 1, up);
     },
     /** Grid start: blip at the limiter, launch, two upshifts, lift. */
     launch() {
