@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Eahiya A — Portfolio (#13)
 
-## Getting Started
+A Formula 1-inspired personal portfolio built with Next.js 16, Tailwind CSS 4 and Motion.
 
-First, run the development server:
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Edit content
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+All content lives in **`src/data/profile.ts`**: projects, skills, certifications, awards and contact details.
 
-## Learn More
+To add project links, set `live` and/or `repo` on a project:
 
-To learn more about Next.js, take a look at the following resources:
+```ts
+{ slug: "pit-strategy", ..., live: "https://...", repo: "https://github.com/Eahiya/..." }
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Colour system (70 / 30 / 10)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Defined as CSS tokens in `src/app/globals.css`:
 
-## Deploy on Vercel
+| Share | Token | Use |
+|---|---|---|
+| 70% | `--paper` | page canvas and large surfaces |
+| 30% | `--carbon` | text, dark panels, structure |
+| 10% | `--rosso` (#D40000) | CTAs, highlights and live signals only |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Dark mode later:** redefine the same tokens under `:root[data-theme="dark"]`. No component changes are needed.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Environment variables (optional)
+
+| Variable | Purpose |
+|---|---|
+| `RESEND_API_KEY` | Enables the contact form. Without it, the form asks people to email directly. |
+| `CONTACT_TO_EMAIL` | Inbox that receives messages. Defaults to the email in `profile.ts`. |
+| `CONTACT_FROM_EMAIL` | Sender address (needs a domain verified in Resend). Defaults to `onboarding@resend.dev`. |
+| `GITHUB_TOKEN` | Raises the GitHub API rate limit for the live stats. Needs no scopes. |
+
+## Deploy
+
+Push to GitHub, import the repo on Vercel, add the environment variables above, then deploy.

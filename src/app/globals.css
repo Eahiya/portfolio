@@ -1,26 +1,138 @@
 @import "tailwindcss";
 
+/*
+  COLOR SYSTEM — 70 / 30 / 10
+  70%  paper   : page canvas, large surfaces
+  30%  carbon  : type, dark panels, structure
+  10%  rosso   : accent only (CTAs, highlights, live signals)
+
+  Every color is a token. A future dark mode only needs to
+  redefine these variables under [data-theme="dark"].
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* 70 — paper */
+  --paper: #f5f3ef;
+  --paper-2: #ebe8e2;
+  --paper-3: #dedad2;
+
+  /* 30 — carbon */
+  --carbon: #141417;
+  --carbon-2: #1f1f24;
+  --carbon-3: #2c2c33;
+  --ink: #141417;
+  --ink-muted: #5d5d66;
+  --ink-faint: #8f8f98;
+  --on-carbon: #f5f3ef;
+  --on-carbon-muted: #a7a7b0;
+  --line: rgba(20, 20, 23, 0.12);
+  --line-on-carbon: rgba(245, 243, 239, 0.12);
+
+  /* 10 — rosso */
+  --rosso: #d40000;
+  --rosso-deep: #a80000;
+  --rosso-soft: rgba(212, 0, 0, 0.1);
+
+  /* telemetry channels (data only, never decoration) */
+  --sector-purple: #8b3fd9;
+  --sector-green: #14a44d;
+  --sector-yellow: #e8b100;
+  --ch-throttle: #14a44d;
+  --ch-brake: #d40000;
+}
+
+/* Placeholder for the future dark mode — flip the tokens, nothing else. */
+:root[data-theme="dark"] {
+  /* --paper: #0e0e10; ... */
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
+  --color-carbon: var(--carbon);
+  --color-carbon-2: var(--carbon-2);
+  --color-carbon-3: var(--carbon-3);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-on-carbon: var(--on-carbon);
+  --color-on-carbon-muted: var(--on-carbon-muted);
+  --color-line: var(--line);
+  --color-line-carbon: var(--line-on-carbon);
+  --color-rosso: var(--rosso);
+  --color-rosso-deep: var(--rosso-deep);
+  --color-rosso-soft: var(--rosso-soft);
+  --color-purple: var(--sector-purple);
+  --color-green: var(--sector-green);
+  --color-yellow: var(--sector-yellow);
+  --font-sans: var(--font-display);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-display), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--rosso);
+  color: var(--paper);
+}
+
+/* Carbon-fibre weave for dark panels */
+.carbon {
+  background-color: var(--carbon);
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 6px);
+  color: var(--on-carbon);
+}
+
+/* Subtle grid for the paper canvas */
+.paper-grid {
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: -1px -1px;
+}
+
+/* Racing stripe used as a section marker */
+.stripe {
+  background: repeating-linear-gradient(
+    -60deg,
+    var(--rosso) 0 10px,
+    transparent 10px 16px
+  );
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Outlined display type */
+.text-stroke {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--ink);
 }

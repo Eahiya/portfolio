@@ -1,0 +1,234 @@
+// Single source of truth for portfolio content.
+// To add project links later, fill in `live` / `repo` on each project.
+
+export const profile = {
+  name: "Eahiya A",
+  firstName: "Eahiya",
+  number: 13,
+  role: "AI & ML Engineer · Data Scientist",
+  tagline:
+    "I turn raw data into race-winning decisions — from 47 million telemetry points to models that call the pit stop.",
+  location: "Coimbatore, Tamil Nadu, India",
+  email: "eahiyaazad@gmail.com",
+  phone: "+91 97151 44583",
+  linkedin: "https://www.linkedin.com/in/eahiya-azad",
+  github: "https://github.com/Eahiya",
+  githubUser: "Eahiya",
+  resume: "/Eahiya-A-Resume.pdf",
+  seeking: "Data Analyst · Data Science · Machine Learning internships",
+  summary:
+    "B.E. Computer Science and Engineering (AI & ML) student at Sri Krishna College of Technology with hands-on experience building end-to-end machine learning applications: data preprocessing, predictive modelling, exploratory data analysis, FastAPI REST APIs and React front ends. Proficient in Python, SQL, scikit-learn, PyTorch and NLP.",
+  languages: ["English", "Tamil", "Hindi", "Urdu"],
+};
+
+export const stats = [
+  { value: "8.15", unit: "/10", label: "CGPA" },
+  { value: "47M", unit: "", label: "data points / race" },
+  { value: "17.5", unit: "%", label: "strategy accuracy gain" },
+  { value: "SIH", unit: "", label: "National Finalist" },
+];
+
+export type Project = {
+  slug: string;
+  name: string;
+  date: string;
+  featured?: boolean;
+  category: string;
+  summary: string;
+  bullets: string[];
+  metric: { value: string; label: string };
+  stack: string[];
+  live?: string;
+  repo?: string;
+};
+
+export const projects: Project[] = [
+  {
+    slug: "telemetry",
+    name: "Motorsport Telemetry Intelligence Platform",
+    date: "Nov 2026",
+    featured: true,
+    category: "Real-time analytics",
+    summary:
+      "A real-time telemetry engine that reconstructs entire races and explains where time was won or lost.",
+    bullets: [
+      "Processes 2.5 GB of raw timing data per race at 25 FPS on a 5 Hz deterministic grid.",
+      "Deterministic state machines with hysteresis classify every overtake — on-track pass, pit cycle, retirement, race control.",
+      "Attributes lap-time deltas to track sections to separate strategy from pure pace.",
+    ],
+    metric: { value: "47M", label: "data points per race" },
+    stack: ["Python", "PySide6", "Matplotlib", "TCP streaming"],
+  },
+  {
+    slug: "pit-strategy",
+    name: "F1 Optimal Pit Strategy Predictor",
+    date: "Mar – May 2026",
+    featured: true,
+    category: "Machine learning",
+    summary:
+      "A full-stack race strategy simulator that predicts the optimal pit-stop window.",
+    bullets: [
+      "Random Forest and XGBoost models predict optimal pit-stop timing.",
+      "FastAPI inference endpoints with a React front end, deployed live on Vercel.",
+    ],
+    metric: { value: "+17.5%", label: "strategy accuracy" },
+    stack: ["XGBoost", "Random Forest", "FastAPI", "React", "Vercel"],
+  },
+  {
+    slug: "ats",
+    name: "AI Career Intelligence & ATS Score Checker",
+    date: "Sep – Oct 2025",
+    category: "NLP",
+    summary:
+      "NLP-powered resume analysis that scores ATS compatibility, measures job-description alignment and recommends targeted fixes.",
+    bullets: [],
+    metric: { value: "NLP", label: "resume ↔ JD alignment" },
+    stack: ["Python", "NLP", "LLMs", "Vercel"],
+  },
+  {
+    slug: "uber",
+    name: "Uber Ride Analytics, Greater Delhi",
+    date: "Sep 2025",
+    category: "Data analysis",
+    summary:
+      "Cleaned and analysed 100,000+ ride records to find peak-demand windows and hot zones for driver allocation.",
+    bullets: [],
+    metric: { value: "100K+", label: "ride records" },
+    stack: ["Pandas", "NumPy", "Matplotlib"],
+  },
+  {
+    slug: "auto",
+    name: "Automotive Discovery Platform",
+    date: "Aug – Sep 2025",
+    category: "Full-stack",
+    summary:
+      "Responsive vehicle discovery with real-time search and multi-criteria filtering across 500+ vehicles.",
+    bullets: [],
+    metric: { value: "500+", label: "vehicles indexed" },
+    stack: ["React", "Node.js"],
+  },
+  {
+    slug: "stelvio",
+    name: "Stelvio — Productivity Dashboard",
+    date: "Jun – Aug 2025",
+    category: "Front-end",
+    summary:
+      "Browser-based dashboard combining task tracking, a Pomodoro timer and usage analytics for 25-minute focus sessions.",
+    bullets: [],
+    metric: { value: "25′", label: "focus sessions" },
+    stack: ["React", "JavaScript"],
+  },
+];
+
+// Skill "channels" — level is a self-assessed 0–100 used to draw the gauges.
+export const skillGroups = [
+  {
+    channel: "CH1",
+    name: "Programming & Databases",
+    skills: [
+      { name: "Python", level: 92 },
+      { name: "SQL", level: 85 },
+      { name: "C++", level: 70 },
+      { name: "Java", level: 65 },
+    ],
+  },
+  {
+    channel: "CH2",
+    name: "Machine Learning",
+    skills: [
+      { name: "scikit-learn", level: 88 },
+      { name: "XGBoost / Random Forest", level: 86 },
+      { name: "PyTorch", level: 72 },
+      { name: "Model Evaluation", level: 84 },
+    ],
+  },
+  {
+    channel: "CH3",
+    name: "NLP & Generative AI",
+    skills: [
+      { name: "NLP", level: 80 },
+      { name: "LLMs", level: 76 },
+      { name: "Prompt Engineering", level: 85 },
+    ],
+  },
+  {
+    channel: "CH4",
+    name: "Data Analysis & Viz",
+    skills: [
+      { name: "Pandas / NumPy", level: 90 },
+      { name: "EDA & Cleaning", level: 88 },
+      { name: "Matplotlib", level: 85 },
+      { name: "Power BI / Excel", level: 75 },
+    ],
+  },
+  {
+    channel: "CH5",
+    name: "Deployment & Tools",
+    skills: [
+      { name: "FastAPI / REST", level: 82 },
+      { name: "React.js", level: 78 },
+      { name: "Git / GitHub", level: 85 },
+      { name: "Vercel", level: 80 },
+    ],
+  },
+];
+
+export const timeline = [
+  {
+    date: "Sep 2024 → Now",
+    title: "B.E. CSE (AI & ML)",
+    org: "Sri Krishna College of Technology, Coimbatore",
+    detail: "CGPA 8.15 / 10",
+    kind: "education" as const,
+  },
+  {
+    date: "Aug 2023 – Feb 2024",
+    title: "Higher Secondary Education",
+    org: "Holy Cross Matriculation HSS, Salem",
+    detail: "90.5% · School Pupil Leader",
+    kind: "education" as const,
+  },
+];
+
+export const podium = [
+  {
+    place: 1,
+    title: "Winner",
+    detail: "Engineers' Day Project Competition 2026, SKCT",
+  },
+  {
+    place: 2,
+    title: "National Finalist",
+    detail: "Smart India Hackathon (SIH)",
+  },
+  {
+    place: 3,
+    title: "2× Co-author",
+    detail: "Research papers on AI & Automation, national-level publication",
+  },
+];
+
+export const otherAwards = [
+  "Multiple cash prizes in technical workshops and intercollegiate competitions",
+  "NCC Army Wing Sergeant (Grade A) — TN, Puducherry and A&N Directorate",
+  "School Pupil Leader, Holy Cross Institutions (2023–2024)",
+];
+
+export const certifications = [
+  { name: "IBM Data Science Professional Certificate", issuer: "IBM", date: "Aug 2025" },
+  { name: "SpaceX Landing Prediction Capstone", issuer: "IBM", date: "Aug 2025" },
+  { name: "Databases and SQL for Data Science with Python", issuer: "IBM", date: "Jul 2025" },
+  { name: "Practical Machine Learning", issuer: "Johns Hopkins University", date: "Jan 2025" },
+  { name: "Generative AI with Large Language Models", issuer: "DeepLearning.AI & AWS", date: "Sep 2024" },
+  { name: "Generative Artificial Intelligence Programme", issuer: "IIT Guwahati", date: "" },
+];
+
+export const nav = [
+  { id: "profile", label: "Profile", sector: "S1" },
+  { id: "data-lab", label: "Data Lab", sector: "S1" },
+  { id: "pit-wall", label: "Skills", sector: "S2" },
+  { id: "garage", label: "Projects", sector: "S2" },
+  { id: "strategy", label: "Play", sector: "S2" },
+  { id: "season", label: "Season", sector: "S3" },
+  { id: "contact", label: "Contact", sector: "S3" },
+];
