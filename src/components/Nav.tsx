@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { nav, profile } from "@/data/profile";
-import { useSoundEnabled } from "@/lib/hooks";
+import { useEngineEnabled, useSoundEnabled } from "@/lib/hooks";
 import { sound } from "@/lib/sound";
 import { pitTo } from "./Extras";
 
@@ -11,6 +11,7 @@ export function Nav() {
   const [active, setActive] = useState<string>("");
   const [open, setOpen] = useState(false);
   const soundOn = useSoundEnabled();
+  const engineOn = useEngineEnabled();
 
   useEffect(() => {
     const onScroll = () => {
@@ -69,9 +70,37 @@ export function Nav() {
         </nav>
 
         <div className="flex items-center gap-3">
-          <span className="hidden font-mono text-xs text-ink-muted md:inline tabular">
+          <span className="hidden font-mono text-xs text-ink-muted 2xl:inline tabular">
             {nav.find((n) => n.id === active)?.turn ?? "GRID"} · {Math.round(lap)}%
           </span>
+          <div className="hidden items-center gap-1 rounded-md border border-line p-1 md:flex" role="group" aria-label="Sound">
+            <button
+              onClick={() => {
+                sound.unlock();
+                sound.setEngineEnabled(!engineOn);
+              }}
+              aria-pressed={engineOn}
+              title={engineOn ? "Turn the engine sound off" : "Turn the engine sound on"}
+              className={`flex items-center gap-1.5 rounded px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+                engineOn && soundOn ? "bg-carbon text-paper" : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${engineOn && soundOn ? "bg-green" : "bg-ink-faint"}`} />
+              Engine {engineOn ? "on" : "off"}
+            </button>
+            <button
+              onClick={() => {
+                sound.unlock();
+                sound.setEnabled(!soundOn);
+              }}
+              aria-pressed={!soundOn}
+              aria-label={soundOn ? "Mute all sound" : "Unmute sound"}
+              title={soundOn ? "Mute all sound" : "Unmute sound"}
+              className="grid h-6 w-7 place-items-center rounded text-sm hover:bg-paper-3"
+            >
+              <span aria-hidden>{soundOn ? "🔊" : "🔇"}</span>
+            </button>
+          </div>
           <a
             href={profile.resume}
             download
@@ -126,6 +155,19 @@ export function Nav() {
               <span className="font-mono text-xs text-ink-muted">{n.turn}</span>
             </a>
           ))}
+          <button
+            onClick={() => {
+              sound.unlock();
+              sound.setEngineEnabled(!engineOn);
+            }}
+            aria-pressed={engineOn}
+            className="flex w-full items-center justify-between border-b border-line py-3 text-base font-semibold uppercase"
+          >
+            Engine sound
+            <span className={`rounded px-2 py-0.5 font-mono text-xs ${engineOn ? "bg-carbon text-paper" : "bg-paper-3 text-ink-muted"}`}>
+              {engineOn ? "On" : "Off"}
+            </span>
+          </button>
           <a
             href={profile.resume}
             download

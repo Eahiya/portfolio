@@ -30,6 +30,10 @@ export function useSoundEnabled() {
   return useSyncExternalStore(sound.subscribe, sound.isEnabled, () => true);
 }
 
+export function useEngineEnabled() {
+  return useSyncExternalStore(sound.subscribe, sound.isEngineEnabled, () => true);
+}
+
 // ---- reduced motion ------------------------------------------------------
 export function useReducedMotion() {
   return useSyncExternalStore(
