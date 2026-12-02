@@ -26,7 +26,7 @@ export function Contact() {
     <section id="contact" className="mx-auto max-w-7xl px-4 py-24 md:px-8 md:py-32">
       <SectionHeader
         sector="S3"
-        index="08"
+        index="09"
         kicker="Team radio"
         title="Box, box. Let's talk."
         intro={`Open to ${profile.seeking}. Messages go straight to my inbox.`}

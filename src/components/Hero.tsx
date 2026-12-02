@@ -1,155 +1,128 @@
 "use client";
 
-import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { profile, stats } from "@/data/profile";
-
-// Five start lights come on one by one, then go out together — lights out.
-function StartLights({ onGo }: { onGo: () => void }) {
-  const [lit, setLit] = useState(0);
-  const [out, setOut] = useState(false);
-
-  useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    if (reduce) {
-      timers.push(setTimeout(() => {
-        setOut(true);
-        onGo();
-      }, 0));
-      return () => timers.forEach(clearTimeout);
-    }
-    for (let i = 1; i <= 5; i++) timers.push(setTimeout(() => setLit(i), 250 + i * 330));
-    timers.push(
-      setTimeout(() => {
-        setOut(true);
-        onGo();
-      }, 250 + 5 * 330 + 650)
-    );
-    return () => timers.forEach(clearTimeout);
-  }, [onGo]);
-
-  return (
-    <div className="flex items-center gap-2" aria-hidden>
-      {[1, 2, 3, 4, 5].map((i) => {
-        const on = !out && lit >= i;
-        return (
-          <div key={i} className="flex flex-col gap-1 rounded-md bg-carbon p-1.5">
-            {[0, 1].map((r) => (
-              <span
-                key={r}
-                className="block h-3.5 w-3.5 rounded-full transition-all duration-100 md:h-4 md:w-4"
-                style={{
-                  background: on ? "var(--rosso)" : "var(--carbon-3)",
-                  boxShadow: on ? "0 0 14px 2px rgba(212,0,0,0.75)" : "none",
-                }}
-              />
-            ))}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+import { useIntroDone } from "@/lib/hooks";
+import { CountUp, Magnetic } from "./fx";
+import { Helmet } from "./Helmet";
 
 export function Hero() {
-  const [go, setGo] = useState(false);
-  const onGo = useState(() => () => setGo(true))[0];
+  const go = useIntroDone();
+  const mx = useMotionValue(0);
+  const my = useMotionValue(0);
+  const rx = useSpring(useTransform(my, [-1, 1], [10, -10]), { stiffness: 120, damping: 14 });
+  const ry = useSpring(useTransform(mx, [-1, 1], [-14, 14]), { stiffness: 120, damping: 14 });
+  const tx = useSpring(useTransform(mx, [-1, 1], [-18, 18]), { stiffness: 80, damping: 16 });
 
   return (
-    <section id="top" className="paper-grid relative overflow-hidden pt-28 pb-16 md:pt-36 md:pb-24">
-      <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 md:px-8 lg:grid-cols-[1.25fr_1fr]">
-        <div>
-          <div className="flex flex-wrap items-center gap-4">
-            <StartLights onGo={onGo} />
-            <span className="font-mono text-xs uppercase tracking-[0.2em] text-ink-muted">
-              {go ? "Lights out — away we go" : "Formation lap…"}
-            </span>
-          </div>
+    <section
+      id="top"
+      className="paper-grid relative overflow-hidden pt-28 pb-16 md:pt-32 md:pb-20"
+      onPointerMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        mx.set(((e.clientX - r.left) / r.width) * 2 - 1);
+        my.set(((e.clientY - r.top) / r.height) * 2 - 1);
+      }}
+    >
+      {/* giant background number */}
+      <motion.span
+        aria-hidden
+        style={{ x: tx }}
+        className="pointer-events-none absolute -right-10 top-10 select-none text-[34rem] font-black leading-none text-transparent md:text-[46rem]"
+      >
+        <span style={{ WebkitTextStroke: "2px var(--line)" }}>13</span>
+      </motion.span>
 
-          <motion.h1
-            initial={{ opacity: 0, x: -40 }}
-            animate={go ? { opacity: 1, x: 0 } : {}}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-8 text-[15vw] font-black uppercase leading-[0.82] tracking-tighter sm:text-8xl lg:text-[8.5rem]"
+      <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 md:px-8 lg:grid-cols-[1.15fr_1fr]">
+        <div>
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={go ? { opacity: 1 } : {}}
+            className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.25em] text-ink-muted"
           >
-            Eahiya <span className="text-stroke">A</span>
-            <span className="text-rosso">.</span>
-          </motion.h1>
+            <span className="h-2 w-2 animate-pulse rounded-full bg-rosso" />
+            On the grid · P1 for internships
+          </motion.p>
+
+          <h1 className="mt-6 overflow-hidden pb-2 text-[15vw] font-black uppercase leading-[0.85] tracking-tighter sm:text-8xl lg:text-[8.5rem]">
+            {"EAHIYA".split("").map((ch, i) => (
+              <motion.span
+                key={i}
+                className="inline-block"
+                initial={{ y: "110%", skewX: -12 }}
+                animate={go ? { y: "0%", skewX: 0 } : {}}
+                transition={{ duration: 0.7, delay: 0.05 * i, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {ch}
+              </motion.span>
+            ))}{" "}
+            <motion.span
+              className="text-stroke inline-block"
+              initial={{ x: -60, opacity: 0 }}
+              animate={go ? { x: 0, opacity: 1 } : {}}
+              transition={{ duration: 0.7, delay: 0.4 }}
+            >
+              A
+            </motion.span>
+            <motion.span
+              className="inline-block text-rosso"
+              initial={{ scale: 0 }}
+              animate={go ? { scale: 1 } : {}}
+              transition={{ type: "spring", delay: 0.6 }}
+            >
+              .
+            </motion.span>
+          </h1>
 
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={go ? { opacity: 1, y: 0 } : {}}
-            transition={{ duration: 0.6, delay: 0.15 }}
+            transition={{ duration: 0.6, delay: 0.5 }}
           >
-            <p className="mt-6 font-mono text-sm uppercase tracking-[0.18em] text-ink">
-              <span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-rosso align-middle" />
-              {profile.role}
-            </p>
-            <p className="mt-4 max-w-xl text-xl leading-relaxed text-ink-muted md:text-2xl">
-              {profile.tagline}
-            </p>
+            <p className="mt-6 font-mono text-sm uppercase tracking-[0.18em] text-ink">{profile.role}</p>
+            <p className="mt-4 max-w-xl text-xl leading-relaxed text-ink-muted md:text-2xl">{profile.tagline}</p>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href="#garage"
-                className="rounded-md bg-rosso px-6 py-3.5 font-bold uppercase tracking-wide text-paper transition hover:bg-rosso-deep"
-              >
-                Enter the garage →
-              </a>
-              <a
-                href="#contact"
-                className="rounded-md border-2 border-carbon px-6 py-3 font-bold uppercase tracking-wide transition hover:bg-carbon hover:text-paper"
-              >
-                Box, box — contact
-              </a>
+              <Magnetic>
+                <a
+                  href="#garage"
+                  className="inline-block rounded-md bg-rosso px-6 py-3.5 font-bold uppercase tracking-wide text-paper transition hover:bg-rosso-deep"
+                >
+                  Enter the garage →
+                </a>
+              </Magnetic>
+              <Magnetic>
+                <a
+                  href="#hot-lap"
+                  className="inline-block rounded-md border-2 border-carbon px-6 py-3 font-bold uppercase tracking-wide transition hover:bg-carbon hover:text-paper"
+                >
+                  Drive a hot lap ▸
+                </a>
+              </Magnetic>
             </div>
           </motion.div>
         </div>
 
-        {/* Driver card */}
+        {/* Helmet */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={go ? { opacity: 1, scale: 1 } : {}}
-          transition={{ duration: 0.7, delay: 0.1 }}
-          className="relative mx-auto w-full max-w-md"
+          initial={{ opacity: 0, x: 120, rotate: 8 }}
+          animate={go ? { opacity: 1, x: 0, rotate: 0 } : {}}
+          transition={{ duration: 1, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
+          className="relative mx-auto w-full max-w-lg [perspective:900px]"
         >
-          <div className="carbon relative aspect-[4/5] overflow-hidden rounded-2xl shadow-2xl">
-            <span
-              aria-hidden
-              className="absolute -right-6 -top-10 select-none font-black leading-none text-transparent"
-              style={{ fontSize: "17rem", WebkitTextStroke: "2px rgba(245,243,239,0.14)" }}
-            >
-              {profile.number}
-            </span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/eahiya-mono.jpg"
-              alt="Portrait of Eahiya A"
-              className="absolute inset-0 h-full w-full object-cover object-top mix-blend-luminosity opacity-90 transition duration-500 hover:opacity-100"
-              style={{
-                maskImage: "linear-gradient(to bottom, black 60%, transparent 100%)",
-                WebkitMaskImage: "linear-gradient(to bottom, black 60%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-x-0 bottom-0 p-5">
-              <div className="stripe mb-3 h-2 w-24" />
-              <div className="flex items-end justify-between">
-                <div>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-on-carbon-muted">
-                    Driver · Coimbatore, IN
-                  </p>
-                  <p className="text-2xl font-black uppercase text-paper">Eahiya A</p>
-                </div>
-                <p className="font-mono text-5xl font-bold text-rosso">#{profile.number}</p>
-              </div>
-            </div>
+          <motion.div style={{ rotateX: rx, rotateY: ry }} className="helmet-float">
+            <Helmet className="h-auto w-full drop-shadow-[0_30px_40px_rgba(20,20,23,0.25)]" />
+          </motion.div>
+          <div className="mt-2 flex items-center justify-between border-t-2 border-carbon pt-3 font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+            <span>Driver · Eahiya A</span>
+            <span className="text-rosso">#{profile.number}</span>
+            <span>Coimbatore, IN</span>
           </div>
         </motion.div>
       </div>
 
       {/* Stat strip */}
-      <div className="mx-auto mt-16 max-w-7xl px-4 md:px-8">
+      <div className="relative mx-auto mt-14 max-w-7xl px-4 md:px-8">
         <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-paper md:grid-cols-4">
           {stats.map((s, i) => (
             <div
@@ -158,11 +131,9 @@ export function Hero() {
                 i === 2 ? "md:border-l" : ""
               } border-line`}
             >
-              <dt className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink-muted">
-                {s.label}
-              </dt>
-              <dd className="mt-1 text-3xl font-black md:text-4xl tabular">
-                {s.value}
+              <dt className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink-muted">{s.label}</dt>
+              <dd className="mt-1 text-3xl font-black md:text-4xl">
+                <CountUp value={s.value} />
                 <span className="text-lg text-ink-faint">{s.unit}</span>
               </dd>
             </div>

@@ -3,7 +3,7 @@
 # Eahiya A — Portfolio `#13`
 
 **A Formula 1-inspired portfolio for an AI/ML engineer and data scientist.**
-Physics-based telemetry simulation · an interactive race-strategy optimiser · live GitHub timing.
+A cinematic start sequence · a racing line you drive by scrolling · a playable hot lap against an optimal ghost · an AI race engineer · physics-based telemetry · live GitHub timing.
 
 ![Next.js](https://img.shields.io/badge/Next.js_16-141417?style=flat-square&logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-141417?style=flat-square&logo=react&logoColor=61DAFB)
@@ -22,15 +22,21 @@ Physics-based telemetry simulation · an interactive race-strategy optimiser · 
 
 This portfolio presents my work through the lens of a Formula 1 race weekend. The theme reflects what I do: motorsport is the most data-dense sport there is, and my headline projects are race-telemetry analytics and ML-driven pit strategy.
 
-The site does more than describe data work. It runs some in the browser: a lap of telemetry simulated from first principles, and a strategy optimiser that searches every legal pit plan in real time.
+The site does more than describe data work. It runs some in the browser: a lap of telemetry simulated from first principles, a strategy optimiser that searches every legal pit plan in real time, and a driving game that uses the same physics.
+
+**The scroll is the race.** On wide screens a racing line runs down the left edge of the page and a car follows it as you scroll. Every section is a corner (T1–T9). A steering-wheel dashboard shows rev lights, speed and gear driven by how fast you scroll, plus a minimap of the car's position on the circuit.
+
+![Intro — particles form the name after lights out](docs/intro.png)
 
 | Section | What it shows |
 |---|---|
-| **Lights Out** (hero) | An animated five-light start sequence, a driver card and headline stats |
+| **Intro** | Five start lights with synthesized beeps; particles then assemble into the name |
+| **Lights Out** (hero) | An original #13 helmet that tilts with the pointer, a letter-by-letter title and count-up stats |
 | **Driver Profile** | Background, education and a spec sheet |
 | **Data Lab** | A physics-based telemetry simulation with a track map and scrubbable charts |
 | **Pit Wall** | Skills shown as telemetry channels |
 | **The Garage** | Projects shown as car setup sheets |
+| **Hot Lap** | A playable lap of Circuito 13 against a ghost car driving the optimal lap |
 | **Beat the Strategist** | An interactive pit-strategy game and a reaction-time start test |
 | **Season Review** | An awards podium, the certification classification and a timeline |
 | **Live Timing** | GitHub stats pulled from the GitHub API and refreshed hourly |
@@ -54,6 +60,20 @@ A fictional 4 km circuit, *Circuito 13*, is generated and driven entirely in the
 
 Visitors can scrub through the lap by hovering or dragging over the charts. The car on the track map and the HUD follow in sync.
 
+### Hot Lap: drive it yourself
+
+![Hot Lap](docs/hot-lap.png)
+
+The Data Lab's physics become a game (`src/components/DriveGame.tsx`). Hold ↑ / W for throttle and ↓ / S / Space to brake, or use the on-screen pedals on touch screens. A ghost car drives the optimal lap. Go more than 5% over a corner's grip limit and you run wide, losing speed and taking an incident. A live speed trace compares you with the ghost, and your best lap is saved in the browser.
+
+### AI race engineer
+
+![Race engineer](docs/engineer.png)
+
+A chat panel answers questions about my projects, skills and experience, using Claude through the Anthropic API (`src/app/api/engineer/route.ts`). Answers stream in over newline-delimited JSON and come only from the facts in `src/data/profile.ts`.
+
+**It always answers.** If the API key is missing, invalid or expired, out of credit, rate-limited or unreachable, the panel says exactly what went wrong in a red banner. It then answers from a built-in, keyword-matched knowledge base (`src/lib/knowledge.ts`), so visitors are never left without a reply. Each visitor is limited to 25 questions per 10 minutes to protect the API bill.
+
 ### Beat the Strategist: interactive optimiser
 
 ![Strategy Lab](docs/strategy.png)
@@ -69,6 +89,13 @@ A bonus reaction test reproduces the start-light sequence with a random hold tim
 ### The Garage
 
 ![The Garage](docs/garage.png)
+
+### Details
+
+- **Sound:** engine note, start-light beeps and radio clicks are all synthesized with the Web Audio API (no audio files). Use the toggle on the dashboard, or in the header on mobile, to mute.
+- **Pit-stop transitions:** navigation links wipe the screen with a carbon "Box · Box" panel before jumping to the section.
+- **Easter eggs:** type `13`, `box` or `drs`, or enter the Konami code.
+- **Accessibility:** respects `prefers-reduced-motion`. With it on, the intro, wipes, cursor and particle effects are skipped. Game keys only work after you click the game, so they never hijack page scrolling.
 
 ---
 
@@ -99,7 +126,9 @@ Purple, green and yellow appear **only** where they carry meaning in the data (s
 | Animation | Motion (Framer Motion) |
 | Data | GitHub REST API, cached with `"use cache"` + `cacheLife("hours")` |
 | Contact | Server Action + Resend API, with validation and a honeypot spam trap |
-| Charts | Hand-built SVG (no chart library) |
+| AI | Anthropic TypeScript SDK (streaming), with an offline fallback |
+| Sound | Web Audio API (synthesized) |
+| Charts | Hand-built SVG and canvas (no chart library) |
 | Hosting | Vercel |
 
 ---
@@ -112,18 +141,24 @@ src/
 │   ├── layout.tsx         # fonts, metadata
 │   ├── page.tsx           # section composition
 │   ├── actions.ts         # contact form server action (Resend)
+│   ├── api/engineer/      # AI race engineer (streams NDJSON)
 │   └── globals.css        # design tokens (70/30/10)
 ├── components/            # one component per section
 │   ├── Hero.tsx  Profile.tsx  DataLab.tsx  PitWall.tsx
 │   ├── Garage.tsx  StrategyLab.tsx  ReactionTest.tsx
 │   ├── Season.tsx  GithubStats.tsx  Contact.tsx  Footer.tsx
+│   ├── Intro.tsx  Helmet.tsx  RaceLine.tsx  Dashboard.tsx
+│   ├── DriveGame.tsx  EngineerChat.tsx  Extras.tsx  fx.tsx
 │   └── Nav.tsx  ui.tsx
 ├── data/
 │   └── profile.ts         # all content: projects, skills, awards, links
 └── lib/
     ├── telemetry.ts       # track + lap physics simulation
     ├── strategy.ts        # tyre model + strategy optimiser
-    └── github.ts          # cached GitHub stats
+    ├── github.ts          # cached GitHub stats
+    ├── knowledge.ts       # race-engineer prompt + offline answers
+    ├── sound.ts           # Web Audio synth
+    └── hooks.ts           # intro / sound / toast stores
 ```
 
 ---
@@ -157,7 +192,11 @@ RESEND_API_KEY=       # enables the contact form (resend.com)
 CONTACT_TO_EMAIL=     # inbox for messages (defaults to the email in profile.ts)
 CONTACT_FROM_EMAIL=   # verified sender (defaults to onboarding@resend.dev)
 GITHUB_TOKEN=         # raises the GitHub API rate limit; no scopes needed
+ANTHROPIC_API_KEY=    # enables live AI answers from the race engineer
+ENGINEER_MODEL=       # optional: override the Claude model the engineer uses
 ```
+
+Without `ANTHROPIC_API_KEY`, the race engineer says the key is missing and answers from its built-in knowledge base.
 
 Without `RESEND_API_KEY`, the form shows a friendly message asking visitors to email directly. Without `GITHUB_TOKEN`, the stats use the public, unauthenticated rate limit, which is fine with hourly caching.
 
@@ -182,7 +221,7 @@ All content lives in **`src/data/profile.ts`**, so updating the site never means
 ## Deployment
 
 1. Import this repository at [vercel.com/new](https://vercel.com/new).
-2. Add the environment variables above in **Project → Settings → Environment Variables**.
+2. Add the environment variables above in **Project → Settings → Environment Variables**. Set `ANTHROPIC_API_KEY` there to turn on live AI answers.
 3. Deploy. Every push to `main` redeploys automatically.
 
 ---
