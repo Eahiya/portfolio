@@ -12,7 +12,9 @@ const SUGGESTIONS = ["What's his best project?", "Does he know SQL?", "Is he ope
 
 export function EngineerChat() {
   const introDone = useIntroDone();
-  const inGame = useSectionInView("hot-lap");
+  const inLap = useSectionInView("hot-lap");
+  const in3d = useSectionInView("sculpture", 0.05);
+  const inGame = inLap || in3d;
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([
     { role: "assistant", content: "Radio check. I'm Eahiya's race engineer — ask me anything about his projects, skills or experience." },
