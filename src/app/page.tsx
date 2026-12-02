@@ -15,6 +15,7 @@ import { Nav } from "@/components/Nav";
 import { PitWall } from "@/components/PitWall";
 import { Profile } from "@/components/Profile";
 import { RaceLine } from "@/components/RaceLine";
+import { Sculpture } from "@/components/Sculpture";
 import { Season } from "@/components/Season";
 import { StrategyLab } from "@/components/StrategyLab";
 import { sponsors } from "@/data/profile";
@@ -30,6 +31,7 @@ export default function Home() {
         <Marquee items={sponsors} />
         <Profile />
         <DataLab />
+        <Sculpture />
         <PitWall />
         <Garage />
         <DriveGame />

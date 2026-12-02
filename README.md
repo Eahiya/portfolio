@@ -3,13 +3,14 @@
 # Eahiya A — Portfolio `#13`
 
 **A Formula 1-inspired portfolio for an AI/ML engineer and data scientist.**
-A cinematic start sequence · a racing line you drive by scrolling · a playable hot lap against an optimal ghost · an AI race engineer · physics-based telemetry · live GitHub timing.
+A cinematic start sequence · a racing line you drive by scrolling · a 3D telemetry sculpture · a playable hot lap against an optimal ghost · an AI race engineer · physics-based telemetry · live GitHub timing.
 
 ![Next.js](https://img.shields.io/badge/Next.js_16-141417?style=flat-square&logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-141417?style=flat-square&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-141417?style=flat-square&logo=typescript&logoColor=3178C6)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_4-141417?style=flat-square&logo=tailwindcss&logoColor=38BDF8)
 ![Motion](https://img.shields.io/badge/Motion-D40000?style=flat-square)
+![Three.js](https://img.shields.io/badge/three.js-141417?style=flat-square&logo=threedotjs&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Deploy-Vercel-141417?style=flat-square&logo=vercel)
 
 ![Hero — lights out](docs/hero.png)
@@ -34,6 +35,7 @@ The site does more than describe data work. It runs some in the browser: a lap o
 | **Lights Out** (hero) | An original #13 helmet that tilts with the pointer, a letter-by-letter title and count-up stats |
 | **Driver Profile** | Background, education and a spec sheet |
 | **Data Lab** | A physics-based telemetry simulation with a track map and scrubbable charts |
+| **The Lap, Sculpted** | The same lap in 3D: a wall whose height is speed. Scroll rides along in a chase cam, then pulls out to an orbiting overview |
 | **Pit Wall** | Skills shown as telemetry channels |
 | **The Garage** | Projects shown as car setup sheets |
 | **Hot Lap** | A playable lap of Circuito 13 against a ghost car driving the optimal lap |
@@ -59,6 +61,17 @@ A fictional 4 km circuit, *Circuito 13*, is generated and driven entirely in the
 5. **Channels:** speed, throttle, brake, gear and elapsed time, plus sector splits and the apex speed of each corner.
 
 Visitors can scrub through the lap by hovering or dragging over the charts. The car on the track map and the HUD follow in sync.
+
+### The Lap, Sculpted: telemetry in 3D
+
+![Telemetry sculpture](docs/sculpture.png)
+
+The Data Lab's lap, built in WebGL with three.js (`src/lib/sculpture.ts`):
+
+- **Shape:** a wall runs along the inside of the track. Its height is the car's speed, with a contour line every 20 km/h. Its colour is the driver's input: white for full throttle, grey for lifting and red for braking.
+- **Scroll is the throttle:** the first part of the section is a chase cam behind the car, and scrolling drives it around the lap. Keep scrolling and the camera pulls out to an orbiting overview while the car laps in real time.
+- **Labels:** each corner is tagged with its apex speed. A live strip shows distance, speed, gear, throttle and brake.
+- **Performance:** three.js is downloaded only when the section gets close, and it renders only while on screen. Devices without WebGL get a message instead.
 
 ### Hot Lap: drive it yourself
 
@@ -128,6 +141,7 @@ Purple, green and yellow appear **only** where they carry meaning in the data (s
 | Contact | Server Action + Resend API, with validation and a honeypot spam trap |
 | AI | Anthropic TypeScript SDK (streaming), with an offline fallback |
 | Sound | Web Audio API (synthesized) |
+| 3D | three.js (WebGL, custom shader, lazy-loaded) |
 | Charts | Hand-built SVG and canvas (no chart library) |
 | Hosting | Vercel |
 
@@ -148,7 +162,7 @@ src/
 │   ├── Garage.tsx  StrategyLab.tsx  ReactionTest.tsx
 │   ├── Season.tsx  GithubStats.tsx  Contact.tsx  Footer.tsx
 │   ├── Intro.tsx  Helmet.tsx  RaceLine.tsx  Dashboard.tsx
-│   ├── DriveGame.tsx  EngineerChat.tsx  Extras.tsx  fx.tsx
+│   ├── DriveGame.tsx  EngineerChat.tsx  Extras.tsx  fx.tsx  Sculpture.tsx
 │   └── Nav.tsx  ui.tsx
 ├── data/
 │   └── profile.ts         # all content: projects, skills, awards, links
@@ -156,6 +170,7 @@ src/
     ├── telemetry.ts       # track + lap physics simulation
     ├── strategy.ts        # tyre model + strategy optimiser
     ├── github.ts          # cached GitHub stats
+    ├── sculpture.ts       # three.js telemetry sculpture
     ├── knowledge.ts       # race-engineer prompt + offline answers
     ├── sound.ts           # Web Audio synth
     └── hooks.ts           # intro / sound / toast stores

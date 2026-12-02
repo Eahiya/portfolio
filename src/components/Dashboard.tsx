@@ -18,7 +18,9 @@ const gearFor = (k: number) => (k < 8 ? 0 : k < 95 ? 1 : k < 135 ? 2 : k < 170 ?
 export function Dashboard() {
   const lap = useMemo(() => generateLap(), []);
   const introDone = useIntroDone();
-  const inGame = useSectionInView("hot-lap");
+  const inLap = useSectionInView("hot-lap");
+  const in3d = useSectionInView("sculpture", 0.05);
+  const inGame = inLap || in3d;
   const soundOn = useSoundEnabled();
   const [open, setOpen] = useState(true);
   const [drs, setDrs] = useState(false);
