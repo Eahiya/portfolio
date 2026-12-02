@@ -2,11 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { nav, profile } from "@/data/profile";
+import { useSoundEnabled } from "@/lib/hooks";
+import { sound } from "@/lib/sound";
+import { pitTo } from "./Extras";
 
 export function Nav() {
   const [progress, setProgress] = useState(0);
   const [active, setActive] = useState<string>("");
   const [open, setOpen] = useState(false);
+  const soundOn = useSoundEnabled();
 
   useEffect(() => {
     const onScroll = () => {
@@ -46,12 +50,16 @@ export function Nav() {
           </span>
         </a>
 
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Sections">
+        <nav className="hidden items-center gap-0.5 xl:flex" aria-label="Sections">
           {nav.map((n) => (
             <a
               key={n.id}
               href={`#${n.id}`}
-              className={`rounded-md px-3 py-2 text-sm font-semibold uppercase tracking-wide transition ${
+              onClick={(e) => {
+                e.preventDefault();
+                pitTo(n.id);
+              }}
+              className={`rounded-md px-2.5 py-2 text-sm font-semibold uppercase tracking-wide transition ${
                 active === n.id ? "bg-carbon text-paper" : "text-ink-muted hover:text-ink"
               }`}
             >
@@ -62,7 +70,7 @@ export function Nav() {
 
         <div className="flex items-center gap-3">
           <span className="hidden font-mono text-xs text-ink-muted md:inline tabular">
-            LAP {String(Math.max(1, Math.ceil(lap / 100 * 7))).padStart(2, "0")}/07
+            {nav.find((n) => n.id === active)?.turn ?? "GRID"} · {Math.round(lap)}%
           </span>
           <a
             href={profile.resume}
@@ -72,7 +80,18 @@ export function Nav() {
             Resume ↓
           </a>
           <button
-            className="grid h-10 w-10 place-items-center rounded-md border border-line lg:hidden"
+            className="grid h-10 w-10 place-items-center rounded-md border border-line md:hidden"
+            onClick={() => {
+              sound.unlock();
+              sound.setEnabled(!soundOn);
+            }}
+            aria-label={soundOn ? "Mute sound" : "Unmute sound"}
+            aria-pressed={soundOn}
+          >
+            <span aria-hidden>{soundOn ? "🔊" : "🔇"}</span>
+          </button>
+          <button
+            className="grid h-10 w-10 place-items-center rounded-md border border-line xl:hidden"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-label="Menu"
@@ -91,16 +110,20 @@ export function Nav() {
       </div>
 
       {open && (
-        <nav className="border-t border-line bg-paper px-4 py-3 lg:hidden" aria-label="Mobile sections">
+        <nav className="border-t border-line bg-paper px-4 py-3 xl:hidden" aria-label="Mobile sections">
           {nav.map((n) => (
             <a
               key={n.id}
               href={`#${n.id}`}
-              onClick={() => setOpen(false)}
+              onClick={(e) => {
+                e.preventDefault();
+                setOpen(false);
+                pitTo(n.id);
+              }}
               className="flex items-center justify-between border-b border-line py-3 text-base font-semibold uppercase last:border-0"
             >
               {n.label}
-              <span className="font-mono text-xs text-ink-muted">{n.sector}</span>
+              <span className="font-mono text-xs text-ink-muted">{n.turn}</span>
             </a>
           ))}
           <a

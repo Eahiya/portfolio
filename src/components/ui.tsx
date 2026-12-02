@@ -48,7 +48,7 @@ export function SectionHeader({
         }`}
       >
         <span className="rounded-sm bg-rosso px-1.5 py-0.5 font-semibold text-paper">{sector}</span>
-        <span>{index}</span>
+        <span className="font-bold text-ink-faint">T{Number(index)}</span>
         <span className={`h-px flex-1 ${onCarbon ? "bg-line-carbon" : "bg-line"}`} />
         <span>{kicker}</span>
       </div>

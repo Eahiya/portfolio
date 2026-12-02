@@ -21,7 +21,7 @@ export async function GithubStats() {
       <div className="mx-auto max-w-7xl px-4 py-24 md:px-8 md:py-28">
         <SectionHeader
           sector="S3"
-          index="07"
+          index="08"
           kicker="Live timing"
           title="Live from GitHub."
           intro="Pulled from the GitHub API and refreshed hourly."

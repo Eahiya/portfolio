@@ -35,6 +35,7 @@ export type Sample = {
   brake: number; // 0-100
   gear: number;
   t: number; // elapsed seconds
+  limit: number; // grip-limited ceiling (km/h)
   corner?: string;
 };
 
@@ -49,13 +50,13 @@ export type Lap = {
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
 };
 
-const STEP = 5; // metres between samples
-const V_MAX = 340 / 3.6; // m/s
-const LAT_G = 4.2 * 9.81; // lateral grip (aero-heavy car)
-const ACC = 11; // m/s² traction-limited acceleration (simplified)
-const BRK = 42; // m/s² braking
+export const STEP = 5; // metres between samples
+export const V_MAX = 340 / 3.6; // m/s
+export const LAT_G = 4.2 * 9.81; // lateral grip (aero-heavy car)
+export const ACC = 11; // m/s² traction-limited acceleration (simplified)
+export const BRK = 42; // m/s² braking
 
-function gearFor(kmh: number) {
+export function gearFor(kmh: number) {
   const tops = [0, 95, 135, 170, 205, 240, 275, 305, 999];
   for (let g = 1; g < tops.length; g++) if (kmh <= tops[g]) return g;
   return 8;
@@ -149,6 +150,7 @@ export function generateLap(): Lap {
       brake: Math.round(brake),
       gear: gearFor(kmh),
       t,
+      limit: ceiling * 3.6,
       corner: p.corner,
     };
   });

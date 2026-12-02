@@ -116,7 +116,7 @@ export function StrategyLab() {
         <SectionHeader
           onCarbon
           sector="S2"
-          index="05"
+          index="06"
           kicker="Interactive"
           title="Beat the strategist."
           intro={`You're on the pit wall. ${RACE_LAPS} laps, ${PIT_LOSS}s pit loss, two compounds mandatory. Pick your tyres and pit windows, then see how close you get to the optimiser's plan.`}

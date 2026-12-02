@@ -7,7 +7,7 @@ export function Season() {
   const order = [podium[1], podium[0], podium[2]]; // 2 · 1 · 3
   return (
     <section id="season" className="mx-auto max-w-7xl px-4 py-24 md:px-8 md:py-32">
-      <SectionHeader sector="S3" index="06" kicker="Season review" title="Results & standings." />
+      <SectionHeader sector="S3" index="07" kicker="Season review" title="Results & standings." />
 
       {/* Podium */}
       <Reveal>

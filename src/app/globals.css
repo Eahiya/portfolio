@@ -136,3 +136,44 @@ body {
   color: transparent;
   -webkit-text-stroke: 2px var(--ink);
 }
+
+/* Helmet idle float */
+@keyframes helmet-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.helmet-float { animation: helmet-float 4.5s ease-in-out infinite; }
+
+/* Sponsor marquee */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.marquee { animation: marquee 32s linear infinite; }
+.marquee:hover { animation-play-state: paused; }
+
+/* Pit-stop wipe */
+@keyframes pit-wipe {
+  0% { transform: translateX(-100%); }
+  45%, 55% { transform: translateX(0); }
+  100% { transform: translateX(100%); }
+}
+.pit-wipe { animation: pit-wipe 0.75s cubic-bezier(.76,0,.24,1) forwards; }
+
+/* Speed lines at screen edges, opacity driven by scroll speed */
+.speed-lines {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 22px, rgba(20,20,23,0.07) 22px 23px) left / 12vw 100% no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 22px, rgba(20,20,23,0.07) 22px 23px) right / 12vw 100% no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, black, transparent 12vw, transparent calc(100% - 12vw), black);
+  mask-image: linear-gradient(90deg, black, transparent 12vw, transparent calc(100% - 12vw), black);
+  transition: opacity 0.15s linear;
+}
+.speed-lines::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(180deg, transparent 0 40px, rgba(212,0,0,0.18) 40px 41px, transparent 41px 120px);
+  animation: streak 0.35s linear infinite;
+}
+@keyframes streak { from { background-position: 0 0; } to { background-position: 0 120px; } }

@@ -223,12 +223,20 @@ export const certifications = [
   { name: "Generative Artificial Intelligence Programme", issuer: "IIT Guwahati", date: "" },
 ];
 
+// Page order = the lap. Each section is a corner on the racing line.
 export const nav = [
-  { id: "profile", label: "Profile", sector: "S1" },
-  { id: "data-lab", label: "Data Lab", sector: "S1" },
-  { id: "pit-wall", label: "Skills", sector: "S2" },
-  { id: "garage", label: "Projects", sector: "S2" },
-  { id: "strategy", label: "Play", sector: "S2" },
-  { id: "season", label: "Season", sector: "S3" },
-  { id: "contact", label: "Contact", sector: "S3" },
+  { id: "profile", label: "Profile", sector: "S1", turn: "T1" },
+  { id: "data-lab", label: "Data Lab", sector: "S1", turn: "T2" },
+  { id: "pit-wall", label: "Skills", sector: "S1", turn: "T3" },
+  { id: "garage", label: "Projects", sector: "S2", turn: "T4" },
+  { id: "hot-lap", label: "Drive", sector: "S2", turn: "T5" },
+  { id: "strategy", label: "Strategy", sector: "S2", turn: "T6" },
+  { id: "season", label: "Season", sector: "S3", turn: "T7" },
+  { id: "github", label: "GitHub", sector: "S3", turn: "T8" },
+  { id: "contact", label: "Contact", sector: "S3", turn: "T9" },
+];
+
+export const sponsors = [
+  "Python", "PyTorch", "scikit-learn", "XGBoost", "Pandas", "NumPy", "SQL",
+  "FastAPI", "React", "Next.js", "Power BI", "Matplotlib", "Git", "Vercel",
 ];
