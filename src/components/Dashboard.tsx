@@ -21,6 +21,11 @@ export function Dashboard() {
   const inLap = useSectionInView("hot-lap");
   const in3d = useSectionInView("sculpture", 0.05);
   const inGame = inLap || in3d;
+  // the Hot Lap drives the engine sound itself while it's on screen
+  const lapRef = useRef(inLap);
+  useEffect(() => {
+    lapRef.current = inLap;
+  }, [inLap]);
   const soundOn = useSoundEnabled();
   const [open, setOpen] = useState(true);
   const [drs, setDrs] = useState(false);
@@ -67,7 +72,8 @@ export function Dashboard() {
       if (speedRef.current < 0.5) speedRef.current = 0;
       const sp = speedRef.current;
 
-      if (sound.isUnlocked()) sound.engine(sp / 340);
+      // scrolling harder = on the throttle; easing off = lift (overrun crackle)
+      if (sound.isUnlocked() && !lapRef.current) sound.engine(sp / 340, target > sp + 4 ? 1 : target < sp - 15 ? 0 : 0.45);
       if (linesRef.current) linesRef.current.style.opacity = String(Math.max(0, Math.min(0.9, (sp - 110) / 200)));
 
       if (frame++ % 3 === 0) {

@@ -87,15 +87,38 @@ The Data Lab's lap, built in WebGL with three.js (`src/lib/sculpture.ts`):
 
 ![Hot Lap](docs/hot-lap.png)
 
-The Data Lab's physics become a 3D driving game (`src/components/DriveGame.tsx`, scene in `src/lib/race3d.ts`). Steering is automatic and you work the pedals: hold ↑ / W for throttle and ↓ / S / Space to brake, or use the on-screen pedals on touch screens. Press C (or the Cam button) to switch between the chase cam and an onboard T-cam.
+The Data Lab's physics become a 3D driving game (`src/components/DriveGame.tsx`, world in `src/lib/race3d.ts`, car in `src/lib/f1car.ts`). Steering is automatic and you work the pedals: hold ↑ / W for throttle, ↓ / S / Space to brake and D for DRS on the straights. Touch screens get on-screen pedals and a DRS button.
 
-- **The circuit:** built from the lap data, with red-and-white kerbs and barriers at the corners, run-off, floodlights, corner boards showing the optimal minimum speed, and 3-2-1 braking boards before each braking point. Braking zones are faintly tinted on the asphalt.
-- **The start:** a gantry over the track lights up with the countdown.
-- **The ghost:** a translucent car drives the optimal lap beside you, so you can see exactly where it gains.
-- **Track limits:** go more than 5% over a corner's grip limit and the car slides wide into the run-off, the camera shakes, you lose speed and take an incident.
-- **Feel:** the field of view widens with speed, the car pitches under braking and acceleration, and the rain light flashes under heavy braking.
-- **HUD:** a minimap, a live speed trace against the ghost, a BRAKE warning, and your best lap saved in the browser.
-- **Performance:** three.js loads only as the section gets close, and the 3D view renders only while on screen. Devices without WebGL get the original 2D track map.
+- **The car:** a procedural F1 car at real scale: tapered nose and sidepods, three-element front wing, halo, a driver in the #13 helmet livery, an opening DRS flap, steering front wheels and brake discs that glow under heavy braking.
+- **The circuit:** built from the lap data. The car follows a racing line that runs outside, apex, outside. Around it:
+  - asphalt with a rubbered-in line;
+  - kerbs and gravel traps at the corners;
+  - barriers with trackside boards and catch fences;
+  - grandstands full of fans and a pit building;
+  - floodlights, trees and hills under a dusk sky.
+  
+  3-2-1 boards mark every braking point, signs give each corner's optimal speed, and DRS zones are marked on track.
+- **A real start:** five red lights on the gantry, then a random hold before lights out, with the engine revving on the grid.
+- **Three cameras:** a chase cam, an onboard T-cam and trackside TV cameras that zoom to follow you. Press C to switch.
+- **Racing feel:**
+  - sparks off the floor at high speed;
+  - tyre smoke when you lock up;
+  - gravel dust when you run wide;
+  - speed lines, a speed-based field of view, body pitch and roll, and the flashing rain light.
+- **Timing:** shift lights and sector splits in F1 colours: purple beats the optimal ghost, green is a personal best, yellow is slower. Your best lap and sectors are saved in the browser.
+- **The ghost:** a translucent car drives the optimal lap. It never uses DRS and leaves 5% of grip unused, so it can be beaten. Go more than 5% over a corner's grip limit and you slide wide into the run-off and lose time.
+- **Performance:** three.js loads only as the section gets close, and the 3D view renders only while on screen. Devices without WebGL get the original 2D map.
+
+### Engine sound
+
+The engine is synthesised with the Web Audio API, with no audio files (`src/lib/engine-audio.ts`). It models a 1.6 L turbo V6, so it sounds like an F1 car rather than a buzzing tone:
+
+- **Pitch:** rpm comes from speed through an 8-speed gearbox. A V6 fires three times per crank turn, so the note is 600 Hz at 12,000 rpm.
+- **Tone:** a custom harmonic waveform, run through distortion, with exhaust noise and a turbo whistle.
+- **Gear changes:** upshifts cut the ignition with a crack, and downshifts blip the revs.
+- **Lifting off:** lifting at high revs gives overrun crackle.
+
+Scrolling the page drives the same engine, and so does the Hot Lap. The Engine switch in the nav turns it off.
 
 ### AI race engineer
 
@@ -189,7 +212,9 @@ src/
     ├── strategy.ts        # tyre model + strategy optimiser
     ├── github.ts          # cached GitHub stats
     ├── sculpture.ts       # three.js telemetry sculpture
-    ├── race3d.ts          # 3D scene for the Hot Lap
+    ├── race3d.ts          # 3D world for the Hot Lap
+    ├── f1car.ts           # procedural F1 car
+    ├── engine-audio.ts    # synthesised F1 V6 engine
     ├── helmet3d.ts        # procedural 3D helmet
     ├── knowledge.ts       # race-engineer prompt + offline answers
     ├── sound.ts           # Web Audio synth

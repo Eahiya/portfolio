@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ACC, BRK, STEP, V_MAX, formatLap, gearFor, generateLap, type Sample } from "@/lib/telemetry";
+import { ACC, BRK, STEP, V_MAX, formatLap, gearFor, generateLap, rpmFor, type Sample } from "@/lib/telemetry";
+import type { CamMode } from "@/lib/race3d";
 import { sound } from "@/lib/sound";
 import { Reveal, SectionHeader } from "./ui";
 
@@ -9,7 +10,15 @@ type Phase = "idle" | "countdown" | "running" | "done";
 const BEST = "eahiya-best-lap";
 const GRIP_MARGIN = 1.05; // you can carry 5% more than the ghost's line before losing it
 const SECTOR_COLORS = ["#8b3fd9", "#14a44d", "#e8b100"];
+const BEST_SECTORS = "eahiya-best-sectors";
+const DRS_GAIN = 1.06; // DRS open: less drag, ~6% more top speed
+const CAM_LABEL: Record<CamMode, string> = { chase: "Chase", tcam: "T-cam", tv: "TV" };
+// split colours, F1-style: purple = faster than the optimal ghost, green = personal best, yellow = slower
+const SPLIT = { purple: "#a855f7", green: "#22c55e", yellow: "#eab308" } as const;
+type Split = { sector: number; time: number; delta: number; color: keyof typeof SPLIT };
 type Race = ReturnType<typeof import("@/lib/race3d")["createRace"]>;
+
+const newRun = () => ({ s: 0, v: 0, t: 0, incidents: 0, flash: 0, trace: [] as { s: number; v: number }[], armed: false, drs: false, sector: 0, splits: [] as number[], lastSplitT: 0 });
 
 function idxAtTime(samples: Sample[], t: number) {
   let lo = 0,
@@ -31,20 +40,36 @@ export function DriveGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const traceRef = useRef<HTMLCanvasElement>(null);
   const keys = useRef({ gas: false, brake: false });
-  const st = useRef({ s: 0, v: 0, t: 0, incidents: 0, flash: 0, trace: [] as { s: number; v: number }[], armed: false });
+  const st = useRef(newRun());
+  // DRS zones: long full-throttle runs (start after 60 m, close 20 m before the end)
+  const drsZones = useMemo(() => {
+    const z: [number, number][] = [];
+    let s0 = -1;
+    samples.forEach((p, i) => {
+      const flat = p.throttle >= 100 && p.brake === 0;
+      if (flat && s0 < 0) s0 = p.d;
+      if ((!flat || i === samples.length - 1) && s0 >= 0) {
+        if (p.d - s0 > 420) z.push([s0 + 60, p.d - 20]);
+        s0 = -1;
+      }
+    });
+    return z;
+  }, [samples]);
+  const inDrs = useCallback((s: number) => drsZones.some(([a, b]) => s >= a && s <= b), [drsZones]);
   const phaseRef = useRef<Phase>("idle");
   const view3dRef = useRef<HTMLCanvasElement>(null);
   const race = useRef<Race | null>(null);
   const lightsRef = useRef(0);
   const visibleRef = useRef(false);
   const [ready3d, setReady3d] = useState(false);
-  const [cam, setCam] = useState<"chase" | "onboard">("chase");
+  const [cam, setCam] = useState<CamMode>("chase");
+  const [split, setSplit] = useState<Split | null>(null);
 
   const [phase, setPhaseState] = useState<Phase>("idle");
   const [lights, setLights] = useState(0);
-  const [hud, setHud] = useState({ speed: 0, gear: 1, t: 0, delta: 0, brakeWarn: false, flash: false, incidents: 0, progress: 0 });
+  const [hud, setHud] = useState({ speed: 0, gear: 1, t: 0, delta: 0, brakeWarn: false, flash: false, incidents: 0, progress: 0, rpm: 4200, drs: "off" as "off" | "avail" | "open" });
   const [best, setBest] = useState<number | null>(null);
-  const [result, setResult] = useState<{ time: number; delta: number; incidents: number; pb: boolean } | null>(null);
+  const [result, setResult] = useState<{ time: number; delta: number; incidents: number; pb: boolean; splits: Split[] } | null>(null);
 
   const setPhase = useCallback((p: Phase) => {
     phaseRef.current = p;
@@ -95,26 +120,38 @@ export function DriveGame() {
   const start = useCallback(() => {
     if (phaseRef.current === "countdown" || phaseRef.current === "running") return;
     sound.unlock();
-    st.current = { s: 0, v: 0, t: 0, incidents: 0, flash: 0, trace: [], armed: true };
+    st.current = { ...newRun(), armed: true };
     setResult(null);
+    setSplit(null);
     setPhase("countdown");
     setLights(0);
     lightsRef.current = 0;
-    [1, 2, 3].forEach((i) =>
+    // five red lights, one every 0.6 s, then a random hold before lights out (like F1)
+    [1, 2, 3, 4, 5].forEach((i) =>
       setTimeout(() => {
         setLights(i);
         lightsRef.current = i;
-        sound.beep(660, 0.14, "sine", 0.12);
-      }, i * 450)
+        sound.beep(620, 0.12, "sine", 0.1);
+      }, i * 600)
     );
+    const go = 5 * 600 + 300 + Math.random() * 700;
     setTimeout(() => {
       setLights(0);
       lightsRef.current = 0;
-      sound.beep(1320, 0.2, "sine", 0.12);
       st.current.v = samples[0].speed / 3.6; // flying lap, same as the ghost
       setPhase("running");
-    }, 4 * 450 + 200);
+    }, go);
   }, [setPhase, samples]);
+
+  const toggleDrs = useCallback(() => {
+    const S = st.current;
+    if (phaseRef.current !== "running") return;
+    if (S.drs) S.drs = false;
+    else if (inDrs(S.s)) {
+      S.drs = true;
+      sound.beep(1700, 0.05, "square", 0.05);
+    }
+  }, [inDrs]);
 
   // ---- input ------------------------------------------------------------
   useEffect(() => {
@@ -130,6 +167,8 @@ export function DriveGame() {
         e.preventDefault();
       } else if (k === "c") {
         setCam(race.current?.toggleCamera() ?? "chase");
+      } else if (k === "d") {
+        toggleDrs();
       } else if (k === "escape") {
         st.current.armed = false;
       }
@@ -145,7 +184,7 @@ export function DriveGame() {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [start]);
+  }, [start, toggleDrs]);
 
   // disarm when scrolled away
   useEffect(() => {
@@ -175,7 +214,7 @@ export function DriveGame() {
         const { createRace } = await import("@/lib/race3d");
         if (cancelled) return;
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        race.current = createRace(cv, lap, { reducedMotion });
+        race.current = createRace(cv, lap, { reducedMotion, drsZones });
         setReady3d(true);
       } catch (e) {
         console.error("[race3d]", e);
@@ -197,7 +236,7 @@ export function DriveGame() {
       race.current?.dispose();
       race.current = null;
     };
-  }, [lap]);
+  }, [lap, drsZones]);
 
   // re-measure once the 3D view takes over (the 2D map shrinks to a minimap)
   useEffect(() => {
@@ -229,19 +268,44 @@ export function DriveGame() {
         const i = Math.min(N - 1, Math.floor(S.s / STEP));
         const lim = samples[i].limit / 3.6;
         const { gas, brake } = keys.current;
-        const a = brake ? -BRK : gas ? ACC * (1 - S.v / (V_MAX * 1.05)) : -(1.2 + 0.00035 * S.v * S.v);
-        S.v = Math.max(0, Math.min(V_MAX, S.v + a * dt));
+        if (S.drs && (brake || !inDrs(S.s))) S.drs = false; // DRS closes on the brakes or at the end of the zone
+        const top = V_MAX * (S.drs ? DRS_GAIN : 1);
+        const a = brake ? -BRK : gas ? ACC * (1 - S.v / (top * 1.05)) : -(1.2 + 0.00035 * S.v * S.v * (S.drs ? 0.8 : 1));
+        S.v = Math.max(0, Math.min(top, S.v + a * dt));
         if (S.v > lim * GRIP_MARGIN) {
           S.v = lim * 0.45;
           S.incidents++;
           S.flash = 1.2;
-          sound.beep(160, 0.35, "sawtooth", 0.08);
+          S.drs = false;
+          sound.skid(0.9);
         }
         S.s += S.v * dt;
         S.t += dt;
         S.flash = Math.max(0, S.flash - dt);
         if (!S.trace.length || S.s - S.trace[S.trace.length - 1].s > 10) S.trace.push({ s: S.s, v: S.v });
-        if (sound.isUnlocked()) sound.engine(S.v / V_MAX);
+        if (sound.isUnlocked()) sound.engine(S.v / V_MAX, gas && !brake ? 1 : 0);
+
+        // sector splits
+        const bounds = [...lap.sectorBounds, lap.length];
+        if (S.sector < 3 && S.s >= bounds[S.sector]) {
+          const time = S.t - S.lastSplitT;
+          S.lastSplitT = S.t;
+          S.splits.push(time);
+          const n = S.sector;
+          S.sector++;
+          let bestS: number[] = [];
+          try {
+            bestS = JSON.parse(localStorage.getItem(BEST_SECTORS) || "[]");
+          } catch {}
+          const color: Split["color"] = time < lap.sectors[n] ? "purple" : !bestS[n] || time < bestS[n] ? "green" : "yellow";
+          if (!bestS[n] || time < bestS[n]) {
+            bestS[n] = time;
+            try {
+              localStorage.setItem(BEST_SECTORS, JSON.stringify(bestS));
+            } catch {}
+          }
+          setSplit({ sector: n + 1, time, delta: time - lap.sectors[n], color });
+        }
 
         if (S.s >= lap.length) {
           S.s = lap.length - 0.01;
@@ -256,13 +320,17 @@ export function DriveGame() {
               pb = true;
             }
           } catch {}
-          setResult({ time, delta, incidents: S.incidents, pb });
+          const ss = S.splits.map((t, n) => ({ sector: n + 1, time: t, delta: t - lap.sectors[n], color: (t < lap.sectors[n] ? "purple" : "green") as Split["color"] }));
+          setResult({ time, delta, incidents: S.incidents, pb, splits: ss });
           setPhase("done");
           S.armed = true;
           sound.engine(0);
           sound.radio();
         }
       }
+
+      // revving on the grid while the lights come on
+      if (phaseRef.current === "countdown" && sound.isUnlocked()) sound.engine(0.2 + Math.random() * 0.05 + (keys.current.gas ? 0.05 : 0), 0.8);
 
       // draw track + cars
       const cv = canvasRef.current;
@@ -377,7 +445,18 @@ export function DriveGame() {
             b = samples[gi];
           ghostS = a.d + (b.d - a.d) * Math.max(0, Math.min(1, (gt - a.t) / Math.max(1e-6, b.t - a.t)));
         }
-        race.current.render({ s: S.s, v: S.v, ghostS, flash: S.flash, phase: phaseRef.current, lights: lightsRef.current, dt });
+        race.current.render({
+          s: S.s,
+          v: S.v,
+          ghostS,
+          flash: S.flash,
+          phase: phaseRef.current,
+          lights: lightsRef.current,
+          throttle: running && keys.current.gas ? 1 : 0,
+          brake: running && keys.current.brake ? 1 : 0,
+          drs: S.drs,
+          dt,
+        });
       }
 
       // telemetry trace: ghost vs you
@@ -430,6 +509,8 @@ export function DriveGame() {
           flash: S.flash > 0,
           incidents: S.incidents,
           progress: S.s / lap.length,
+          rpm: running ? rpmFor(S.v * 3.6) : 4200,
+          drs: S.drs ? "open" : running && inDrs(S.s) ? "avail" : "off",
         });
       }
       raf = requestAnimationFrame(loop);
@@ -439,7 +520,14 @@ export function DriveGame() {
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [lap, samples, N, layout, setPhase]);
+  }, [lap, samples, N, layout, setPhase, inDrs]);
+
+  // sector banner disappears after a moment
+  useEffect(() => {
+    if (!split) return;
+    const id = setTimeout(() => setSplit(null), 2600);
+    return () => clearTimeout(id);
+  }, [split]);
 
   const press = (k: "gas" | "brake", v: boolean) => {
     st.current.armed = true;
@@ -465,7 +553,7 @@ export function DriveGame() {
           index="05"
           kicker="Hot lap"
           title="Your turn to drive."
-          intro="Same physics as the Data Lab, now in 3D. Steering is automatic, you work the pedals: hold ↑ / W for throttle, ↓ / S / Space to brake, C to switch camera, or use the pedals on touch. Beat the ghost car: it drives the mathematically optimal lap, but it leaves 5% of grip on the table."
+          intro="Same physics as the Data Lab, in 3D. Steering is automatic, you work the pedals: hold ↑ / W for throttle, ↓ / S / Space to brake, D for DRS on the straights, C to switch camera. Touch screens get pedals. Beat the ghost car: it drives the mathematically optimal lap, but it never opens DRS and leaves 5% of grip on the table."
         />
 
         <Reveal>
@@ -486,7 +574,7 @@ export function DriveGame() {
               <div
                 className={
                   ready3d
-                    ? "pointer-events-none absolute left-5 top-5 w-[30%] max-w-[200px] rounded-md border border-line-carbon bg-carbon/70 backdrop-blur-sm"
+                    ? "pointer-events-none absolute bottom-[122px] left-5 w-[30%] max-w-[200px] rounded-md border border-line-carbon bg-carbon/70 backdrop-blur-sm sm:bottom-auto sm:top-5"
                     : ""
                 }
               >
@@ -500,8 +588,36 @@ export function DriveGame() {
                     setCam(race.current?.toggleCamera() ?? "chase");
                   }}
                 >
-                  Cam: {cam === "chase" ? "Chase" : "Onboard"} <span className="hidden text-on-carbon-muted sm:inline">· C</span>
+                  Cam: {CAM_LABEL[cam]} <span className="hidden text-on-carbon-muted sm:inline">· C</span>
                 </button>
+              )}
+
+              {/* shift lights + DRS + sector splits */}
+              {ready3d && phase === "running" && (
+                <div className="pointer-events-none absolute left-1/2 top-5 flex -translate-x-1/2 flex-col items-center gap-2">
+                  <div className="flex gap-[3px] rounded-md bg-carbon/70 px-2 py-1.5 backdrop-blur-sm" aria-hidden>
+                    {Array.from({ length: 15 }, (_, k) => {
+                      const on = (hud.rpm - 8800) / 3400 > k / 15;
+                      const flashAll = hud.rpm > 11900 && Math.floor(hud.t * 12) % 2 === 0;
+                      const col = k < 5 ? "#22c55e" : k < 10 ? "#ef1c24" : "#3b82f6";
+                      return <i key={k} className="h-2 w-2 rounded-full sm:h-2.5 sm:w-2.5" style={{ background: on || flashAll ? col : "#2a2a30", boxShadow: on ? `0 0 6px ${col}` : "none" }} />;
+                    })}
+                  </div>
+                  {hud.drs !== "off" && (
+                    <span className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] ${hud.drs === "open" ? "bg-green text-carbon" : "animate-pulse border border-green text-green"}`}>
+                      {hud.drs === "open" ? "DRS open" : "DRS · press D"}
+                    </span>
+                  )}
+                  {split && (
+                    <span className="rounded-md bg-carbon/85 px-3 py-1 font-mono text-xs font-bold tabular text-paper backdrop-blur-sm" style={{ borderLeft: `4px solid ${SPLIT[split.color]}` }}>
+                      S{split.sector} {split.time.toFixed(3)}{" "}
+                      <span style={{ color: SPLIT[split.color] }}>
+                        {split.delta < 0 ? "−" : "+"}
+                        {Math.abs(split.delta).toFixed(3)}
+                      </span>
+                    </span>
+                  )}
+                </div>
               )}
 
               {/* overlays */}
@@ -516,29 +632,33 @@ export function DriveGame() {
               )}
               {phase === "countdown" && (
                 <div className="absolute inset-0 grid place-items-center">
-                  <div className="flex gap-3 rounded-xl bg-carbon/80 p-4">
-                    {[1, 2, 3].map((i) => (
-                      <span
-                        key={i}
-                        className="h-10 w-10 rounded-full"
-                        style={{ background: lights >= i ? "var(--rosso)" : "var(--carbon-3)", boxShadow: lights >= i ? "0 0 24px 4px rgba(212,0,0,.8)" : "none" }}
-                      />
+                  <div className="flex gap-2 rounded-xl bg-carbon/85 p-3 sm:gap-3 sm:p-4">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <div key={i} className="flex flex-col gap-1.5 rounded-md bg-[#0b0b0d] p-1.5">
+                        {[0, 1].map((r) => (
+                          <span
+                            key={r}
+                            className="h-6 w-6 rounded-full sm:h-9 sm:w-9"
+                            style={{ background: lights >= i ? "var(--rosso)" : "#26262c", boxShadow: lights >= i ? "0 0 22px 3px rgba(212,0,0,.8)" : "none" }}
+                          />
+                        ))}
+                      </div>
                     ))}
                   </div>
                 </div>
               )}
               {phase === "running" && hud.brakeWarn && (
-                <div className="pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 animate-pulse rounded-md bg-rosso px-4 py-1.5 font-mono text-sm font-bold uppercase tracking-[0.3em] text-paper">
+                <div className="pointer-events-none absolute bottom-[132px] left-1/2 -translate-x-1/2 animate-pulse rounded-md bg-rosso px-4 py-1.5 font-mono text-sm font-bold uppercase tracking-[0.3em] text-paper">
                   Brake
                 </div>
               )}
               {phase === "running" && hud.flash && (
-                <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-md bg-yellow px-4 py-1.5 font-mono text-sm font-bold uppercase tracking-[0.2em] text-carbon">
+                <div className="pointer-events-none absolute bottom-[176px] left-1/2 -translate-x-1/2 rounded-md bg-yellow px-4 py-1.5 font-mono text-sm font-bold uppercase tracking-[0.2em] text-carbon">
                   Track limits!
                 </div>
               )}
               {phase === "done" && result && (
-                <div className="absolute inset-0 grid place-items-center rounded-xl bg-carbon/75 p-4 backdrop-blur-[2px]">
+                <div className="absolute inset-0 grid place-items-center rounded-xl bg-carbon/70 p-4">
                   <div className="text-center">
                     <p className="font-mono text-xs uppercase tracking-[0.3em] text-rosso">{result.pb ? "Personal best!" : "Chequered flag"}</p>
                     <p className="mt-2 font-mono text-5xl font-bold text-paper tabular md:text-6xl">{formatLap(result.time)}</p>
@@ -546,7 +666,16 @@ export function DriveGame() {
                       {result.delta < 0 ? "−" : "+"}
                       {Math.abs(result.delta).toFixed(3)}s vs optimal
                     </p>
-                    <p className="mx-auto mt-3 max-w-sm text-on-carbon-muted">
+                    {result.splits.length === 3 && (
+                      <div className="mx-auto mt-3 flex justify-center gap-2 font-mono text-[11px] tabular">
+                        {result.splits.map((sp) => (
+                          <span key={sp.sector} className="rounded bg-carbon-2 px-2 py-1 text-paper" style={{ borderBottom: `3px solid ${SPLIT[sp.color]}` }}>
+                            S{sp.sector} {sp.time.toFixed(2)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <p className="mx-auto mt-3 hidden max-w-sm text-on-carbon-muted sm:block">
                       <span className="text-rosso">RADIO ▸ </span>
                       {verdict(result)}
                     </p>
@@ -591,10 +720,27 @@ export function DriveGame() {
               </div>
               <div className="rounded-lg border border-line-carbon bg-carbon-2/60 p-4 text-sm text-on-carbon-muted">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper">Engineer&apos;s notes</p>
-                <p className="mt-2">Optimal lap: <span className="font-mono text-paper">{formatLap(lap.lapTime)}</span>. Brake when the warning flashes, get back on the throttle at the apex. Over the grip limit and you lose it.</p>
+                <p className="mt-2">Optimal lap: <span className="font-mono text-paper">{formatLap(lap.lapTime)}</span>. Brake at the boards or when the warning flashes, back on the throttle at the apex. Open DRS on the {drsZones.length} straight{drsZones.length === 1 ? "" : "s"} to find the time the ghost leaves behind.</p>
               </div>
-              {/* pedals (touch + mouse) */}
-              <div className="mt-auto grid grid-cols-2 gap-3">
+              {/* DRS + pedals (touch + mouse) */}
+              <button
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  st.current.armed = true;
+                  toggleDrs();
+                }}
+                disabled={hud.drs === "off"}
+                className={`mt-auto touch-none select-none rounded-xl border py-3 font-mono text-xs font-bold uppercase tracking-[0.25em] transition-colors ${
+                  hud.drs === "open"
+                    ? "border-green bg-green text-carbon"
+                    : hud.drs === "avail"
+                      ? "border-green text-green"
+                      : "border-line-carbon text-on-carbon-muted"
+                }`}
+              >
+                DRS {hud.drs === "open" ? "open" : hud.drs === "avail" ? "· available" : "· straights only"}
+              </button>
+              <div className="grid grid-cols-2 gap-3">
                 {(
                   [
                     ["brake", "Brake", "bg-carbon-3"],
