@@ -41,7 +41,15 @@ export function Sculpture() {
     let scene: Awaited<ReturnType<typeof import("@/lib/sculpture")["createSculpture"]>> | null = null;
     let visible = false;
     let cancelled = false;
-    let lastCorner = "—";
+    // corners in lap order, to find the next one from any distance
+    const corners = [...lap.corners].sort((a, b) => a.d - b.d);
+    const cornerText = (sample: { d: number; corner?: string }) => {
+      if (sample.corner) return sample.corner;
+      if (!corners.length) return "—";
+      const next = corners.find((c) => c.d > sample.d) ?? corners[0];
+      const gap = (next.d - sample.d + lap.length) % lap.length;
+      return `→ ${next.name} · ${Math.round(gap / 10) * 10} m`;
+    };
 
     const progress = () => {
       const r = sec.getBoundingClientRect();
@@ -63,13 +71,12 @@ export function Sculpture() {
           reducedMotion,
           onFrame: ({ sample, mode }) => {
             if (n++ % 3) return;
-            if (sample.corner) lastCorner = sample.corner;
             if (distRef.current) distRef.current.textContent = String(Math.round(sample.d)).padStart(4, "0");
             if (speedRef.current) speedRef.current.textContent = String(Math.round(sample.speed));
             if (gearRef.current) gearRef.current.textContent = String(sample.gear);
             if (thrRef.current) thrRef.current.style.transform = `scaleX(${sample.throttle / 100})`;
             if (brkRef.current) brkRef.current.style.transform = `scaleX(${sample.brake / 100})`;
-            if (cornerRef.current) cornerRef.current.textContent = lastCorner;
+            if (cornerRef.current) cornerRef.current.textContent = cornerText(sample);
             dotRef.current?.setAttribute("cx", String(sample.x));
             dotRef.current?.setAttribute("cy", String(-sample.y));
             const fx = (sample.d / hud.length) * 1000;
