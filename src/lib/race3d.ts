@@ -18,6 +18,10 @@ export type RaceState = {
   brake: number; // 0..1
   drs: boolean;
   dt: number;
+  /** manual steering: offset from the centreline (m, + = left), heading error (rad, + = left), wheel input (-1..1, + = left) */
+  lat?: number;
+  yaw?: number;
+  steer?: number;
 };
 
 export type CamMode = "chase" | "tcam" | "tv";
@@ -150,6 +154,12 @@ export function createRace(canvas: HTMLCanvasElement, lap: Lap, opts: { reducedM
   const latRaw = sN.map((n, i) => Math.max(-(W / 2 - 1.4), Math.min(W / 2 - 1.4, 34 * (1.7 * n - 0.9 * sW[i]))));
   const LAT = smooth(latRaw, 2.5);
   const L = P.map((p, i) => p.clone().addScaledVector(leftOf(tan(i)), LAT[i]));
+  /** racing-line offset from the centreline at distance s */
+  const latAt = (s: number) => {
+    const f = (((s / STEP) % N) + N) % N;
+    const i = Math.floor(f);
+    return LAT[i] + (LAT[wrap(i + 1)] - LAT[i]) * (f - i);
+  };
   const LT = L.map((_, i) => L[wrap(i + 1)].clone().sub(L[wrap(i - 1)]).normalize());
 
   /** Interpolated pose on the racing line at distance s, with extra lateral offset (+ = left). */
@@ -832,11 +842,13 @@ export function createRace(canvas: HTMLCanvasElement, lap: Lap, opts: { reducedM
     const speedK = Math.min(1, st.v / 90);
     const running = st.phase === "running";
 
-    // running wide: slide to the outside of the corner, then rejoin
+    // manual steering places the car where the player put it; otherwise it rides the
+    // racing line and, when it runs wide, slides to the outside of the corner and rejoins
+    const manual = st.lat !== undefined;
     if (st.flash > lastFlash + 0.5) wideSide = turnAt(Math.floor(st.s / STEP)) > 0 ? -1 : 1;
     lastFlash = st.flash;
-    const wideAmt = st.flash > 0 ? Math.sin(Math.PI * Math.min(1, 1 - st.flash / 1.2)) : 0;
-    const extra = wideSide * wideAmt * (W / 2 + 4);
+    const wideAmt = !manual && st.flash > 0 ? Math.sin(Math.PI * Math.min(1, 1 - st.flash / 1.2)) : 0;
+    const extra = manual ? st.lat! - latAt(st.s) : wideSide * wideAmt * (W / 2 + 4);
 
     // ---- player car
     const pf = placeCar(player, st.s, extra);
@@ -847,7 +859,10 @@ export function createRace(canvas: HTMLCanvasElement, lap: Lap, opts: { reducedM
     player.group.rotateX(Math.max(-0.025, Math.min(0.025, pitch)));
     player.group.rotateZ(Math.max(-0.03, Math.min(0.03, roll)));
     if (wideAmt > 0) player.group.rotateY(wideSide * 0.4 * wideAmt);
-    const steer = Math.max(-0.35, Math.min(0.35, Math.atan(3.6 * curv) * 1.6 - (wideAmt > 0 ? wideSide * 0.25 * wideAmt : 0)));
+    if (manual) player.group.rotateY(st.yaw ?? 0);
+    const steer = manual
+      ? (st.steer ?? 0) * 0.35
+      : Math.max(-0.35, Math.min(0.35, Math.atan(3.6 * curv) * 1.6 - (wideAmt > 0 ? wideSide * 0.25 * wideAmt : 0)));
     player.steer.forEach((g) => (g.rotation.y = steer));
     player.spin.forEach((w) => (w.rotation.x += (st.v * dt) / player.wheelRadius));
     heat = Math.min(1, Math.max(0, heat + (st.brake * (st.v / 60) * 1.8 - 0.55) * dt));

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ACC, BRK, STEP, V_MAX, formatLap, gearFor, generateLap, rpmFor, type Sample } from "@/lib/telemetry";
+import { ACC, BRK, LAT_G, STEP, V_MAX, formatLap, gearFor, generateLap, rpmFor, type Sample } from "@/lib/telemetry";
 import type { CamMode } from "@/lib/race3d";
 import { sound } from "@/lib/sound";
 import { Reveal, SectionHeader } from "./ui";
@@ -12,13 +12,19 @@ const GRIP_MARGIN = 1.05; // you can carry 5% more than the ghost's line before 
 const SECTOR_COLORS = ["#8b3fd9", "#14a44d", "#e8b100"];
 const BEST_SECTORS = "eahiya-best-sectors";
 const DRS_GAIN = 1.06; // DRS open: less drag, ~6% more top speed
+// track layout, matching the 3D world (race3d): half width, kerb, barrier distance from the centreline
+const TRACK_HALF = 6.5;
+const KERB = 1.4;
+const BARRIER = 18.5;
+const STEERING = "eahiya-steering";
+const STEER_GRIP = 1.15; // manual steering: a little grip in hand so you can correct at the limit
 const CAM_LABEL: Record<CamMode, string> = { chase: "Chase", tcam: "T-cam", tv: "TV" };
 // split colours, F1-style: purple = faster than the optimal ghost, green = personal best, yellow = slower
 const SPLIT = { purple: "#a855f7", green: "#22c55e", yellow: "#eab308" } as const;
 type Split = { sector: number; time: number; delta: number; color: keyof typeof SPLIT };
 type Race = ReturnType<typeof import("@/lib/race3d")["createRace"]>;
 
-const newRun = () => ({ s: 0, v: 0, t: 0, incidents: 0, flash: 0, trace: [] as { s: number; v: number }[], armed: false, drs: false, sector: 0, splits: [] as number[], lastSplitT: 0 });
+const newRun = () => ({ s: 0, v: 0, t: 0, incidents: 0, flash: 0, lat: 0, yaw: 0, steer: 0, off: false, trace: [] as { s: number; v: number }[], armed: false, drs: false, sector: 0, splits: [] as number[], lastSplitT: 0 });
 
 function idxAtTime(samples: Sample[], t: number) {
   let lo = 0,
@@ -39,7 +45,30 @@ export function DriveGame() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const traceRef = useRef<HTMLCanvasElement>(null);
-  const keys = useRef({ gas: false, brake: false });
+  const keys = useRef({ gas: false, brake: false, left: false, right: false });
+  // manual steering (arrow keys) or the original auto-steer, where you only work the pedals
+  const [manual, setManualState] = useState(true);
+  const manualRef = useRef(true);
+  const setManual = useCallback((m: boolean) => {
+    manualRef.current = m;
+    setManualState(m);
+    try {
+      localStorage.setItem(STEERING, m ? "manual" : "auto");
+    } catch {}
+  }, []);
+  // track curvature (1/m, + = left), from the lap model
+  const curv = useMemo(() => {
+    const n = samples.length;
+    const w = (i: number) => ((i % n) + n) % n;
+    const head = samples.map((_, i) => Math.atan2(samples[w(i + 1)].y - samples[w(i - 1)].y, samples[w(i + 1)].x - samples[w(i - 1)].x));
+    let k = samples.map((_, i) => {
+      let d = head[w(i + 1)] - head[w(i - 1)];
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      return d / (2 * STEP);
+    });
+    for (let pass = 0; pass < 2; pass++) k = k.map((_, i) => (k[w(i - 1)] + k[i] + k[w(i + 1)]) / 3);
+    return k;
+  }, [samples]);
   const st = useRef(newRun());
   // DRS zones: long full-throttle runs (start after 60 m, close 20 m before the end)
   const drsZones = useMemo(() => {
@@ -81,6 +110,10 @@ export function DriveGame() {
       try {
         const b = localStorage.getItem(BEST);
         if (b) setBest(+b);
+        if (localStorage.getItem(STEERING) === "auto") {
+          manualRef.current = false;
+          setManualState(false);
+        }
       } catch {}
     });
     return () => cancelAnimationFrame(r);
@@ -165,6 +198,11 @@ export function DriveGame() {
       } else if (["arrowdown", "s", " "].includes(k)) {
         keys.current.brake = true;
         e.preventDefault();
+      } else if (k === "arrowleft" || k === "arrowright") {
+        keys.current[k === "arrowleft" ? "left" : "right"] = true;
+        e.preventDefault();
+      } else if (k === "m") {
+        setManual(!manualRef.current);
       } else if (k === "c") {
         setCam(race.current?.toggleCamera() ?? "chase");
       } else if (k === "d") {
@@ -177,6 +215,8 @@ export function DriveGame() {
       const k = e.key.toLowerCase();
       if (["arrowup", "w"].includes(k)) keys.current.gas = false;
       if (["arrowdown", "s", " "].includes(k)) keys.current.brake = false;
+      if (k === "arrowleft") keys.current.left = false;
+      if (k === "arrowright") keys.current.right = false;
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -184,7 +224,7 @@ export function DriveGame() {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [start, toggleDrs]);
+  }, [start, toggleDrs, setManual]);
 
   // disarm when scrolled away
   useEffect(() => {
@@ -194,7 +234,7 @@ export function DriveGame() {
       visibleRef.current = e.isIntersecting;
       if (!e.isIntersecting) {
         st.current.armed = false;
-        keys.current = { gas: false, brake: false };
+        keys.current = { gas: false, brake: false, left: false, right: false };
       }
     });
     io.observe(el);
@@ -272,14 +312,52 @@ export function DriveGame() {
         const top = V_MAX * (S.drs ? DRS_GAIN : 1);
         const a = brake ? -BRK : gas ? ACC * (1 - S.v / (top * 1.05)) : -(1.2 + 0.00035 * S.v * S.v * (S.drs ? 0.8 : 1));
         S.v = Math.max(0, Math.min(top, S.v + a * dt));
-        if (S.v > lim * GRIP_MARGIN) {
-          S.v = lim * 0.45;
-          S.incidents++;
-          S.flash = 1.2;
-          S.drs = false;
-          sound.skid(0.9);
+        if (manualRef.current) {
+          // Steering: the wheel ramps toward the key held. The car turns as tightly as the wheel
+          // asks, up to what the tyres can hold (v²·κ ≤ grip), so too much speed means understeer.
+          const kTrack = curv[i];
+          const want = (keys.current.left ? 1 : 0) - (keys.current.right ? 1 : 0);
+          const rate = want === 0 ? 5 : want * S.steer < 0 ? 6 : 4;
+          S.steer += Math.max(-rate * dt, Math.min(rate * dt, want - S.steer));
+          const beyond = Math.abs(S.lat) > TRACK_HALF + KERB;
+          const vv = Math.max(S.v, 3);
+          const kWant = S.steer * Math.min(1 / 8, 1.8 / vv);
+          const kCap = (LAT_G * STEER_GRIP * (beyond ? 0.55 : 1)) / (vv * vv);
+          const kCar = Math.max(-kCap, Math.min(kCap, kWant));
+          if (Math.abs(kWant) > kCap * 1.1 && S.v > 18 && Math.random() < dt * 6) sound.skid(0.25);
+          const ds = ((S.v * Math.cos(S.yaw)) / Math.max(0.3, 1 - kTrack * S.lat)) * dt;
+          S.yaw = Math.max(-0.9, Math.min(0.9, S.yaw + (S.v * kCar * dt - kTrack * ds)));
+          S.lat += S.v * Math.sin(S.yaw) * dt;
+          // grass and gravel slow you down; all four wheels past the kerb is a track-limits strike
+          if (beyond) S.v = Math.max(0, S.v - (6 + 0.004 * S.v * S.v) * dt);
+          if (Math.abs(S.lat) > TRACK_HALF + KERB + 1) {
+            if (!S.off) {
+              S.off = true;
+              S.incidents++;
+              S.flash = 1.2;
+              S.drs = false;
+              sound.skid(0.6);
+            }
+          } else if (Math.abs(S.lat) < TRACK_HALF) S.off = false;
+          // the barrier: bounce off and lose a lot of speed
+          if (Math.abs(S.lat) > BARRIER - 1.1) {
+            S.lat = Math.sign(S.lat) * (BARRIER - 1.1);
+            S.yaw = -S.yaw * 0.3;
+            S.v *= 0.55;
+            S.flash = 1.2;
+            sound.skid(1);
+          }
+          S.s += ds;
+        } else {
+          if (S.v > lim * GRIP_MARGIN) {
+            S.v = lim * 0.45;
+            S.incidents++;
+            S.flash = 1.2;
+            S.drs = false;
+            sound.skid(0.9);
+          }
+          S.s += S.v * dt;
         }
-        S.s += S.v * dt;
         S.t += dt;
         S.flash = Math.max(0, S.flash - dt);
         if (!S.trace.length || S.s - S.trace[S.trace.length - 1].s > 10) S.trace.push({ s: S.s, v: S.v });
@@ -404,9 +482,14 @@ export function DriveGame() {
         const ci = Math.min(N - 1, Math.floor(S.s / STEP));
         const p0 = samples[ci],
           p1 = samples[(ci + 2) % N];
-        const ang = Math.atan2(py(p1.y) - py(p0.y), px(p1.x) - px(p0.x));
+        const ang = Math.atan2(py(p1.y) - py(p0.y), px(p1.x) - px(p0.x)) - (manualRef.current ? S.yaw : 0);
+        // manual steering: shift sideways off the centreline (left normal of the track direction)
+        const tl = Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1;
+        const off = manualRef.current ? S.lat : 0;
+        const cx0 = p0.x - ((p1.y - p0.y) / tl) * off,
+          cy0 = p0.y + ((p1.x - p0.x) / tl) * off;
         g.save();
-        g.translate(px(p0.x), py(p0.y));
+        g.translate(px(cx0), py(cy0));
         g.rotate(ang);
         g.scale(z, z);
         if (S.flash > 0) {
@@ -456,6 +539,7 @@ export function DriveGame() {
           brake: running && keys.current.brake ? 1 : 0,
           drs: S.drs,
           dt,
+          ...(manualRef.current ? { lat: S.lat, yaw: S.yaw, steer: S.steer } : {}),
         });
       }
 
@@ -520,7 +604,7 @@ export function DriveGame() {
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [lap, samples, N, layout, setPhase, inDrs]);
+  }, [lap, samples, N, layout, setPhase, inDrs, curv]);
 
   // sector banner disappears after a moment
   useEffect(() => {
@@ -529,7 +613,7 @@ export function DriveGame() {
     return () => clearTimeout(id);
   }, [split]);
 
-  const press = (k: "gas" | "brake", v: boolean) => {
+  const press = (k: "gas" | "brake" | "left" | "right", v: boolean) => {
     st.current.armed = true;
     keys.current[k] = v;
     if (v && k === "gas" && (phaseRef.current === "idle" || phaseRef.current === "done")) start();
@@ -553,7 +637,7 @@ export function DriveGame() {
           index="05"
           kicker="Hot lap"
           title="Your turn to drive."
-          intro="Same physics as the Data Lab, in 3D. Steering is automatic, you work the pedals: hold ↑ / W for throttle, ↓ / S / Space to brake, D for DRS on the straights, C to switch camera. Touch screens get pedals. Beat the ghost car: it drives the mathematically optimal lap, but it never opens DRS and leaves 5% of grip on the table."
+          intro="Same physics as the Data Lab, in 3D. You drive it: ← / → to steer, hold ↑ / W for throttle, ↓ / S / Space to brake, D for DRS on the straights, C to switch camera. Prefer to just work the pedals? Switch steering to Auto (M). Touch screens get a wheel and pedals. Beat the ghost car: it drives the mathematically optimal lap, but it never opens DRS and leaves 5% of grip on the table."
         />
 
         <Reveal>
@@ -720,9 +804,20 @@ export function DriveGame() {
               </div>
               <div className="rounded-lg border border-line-carbon bg-carbon-2/60 p-4 text-sm text-on-carbon-muted">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper">Engineer&apos;s notes</p>
-                <p className="mt-2">Optimal lap: <span className="font-mono text-paper">{formatLap(lap.lapTime)}</span>. Brake at the boards or when the warning flashes, back on the throttle at the apex. Open DRS on the {drsZones.length} straight{drsZones.length === 1 ? "" : "s"} to find the time the ghost leaves behind.</p>
+                <p className="mt-2">Optimal lap: <span className="font-mono text-paper">{formatLap(lap.lapTime)}</span>. Brake at the boards or when the warning flashes, turn in, clip the apex and use all the track on the way out: the inside line is shorter, but all four wheels past the kerb is a strike. Open DRS on the {drsZones.length} straight{drsZones.length === 1 ? "" : "s"} to find the time the ghost leaves behind.</p>
               </div>
-              {/* DRS + pedals (touch + mouse) */}
+              {/* steering mode */}
+              <button
+                onClick={() => setManual(!manual)}
+                aria-pressed={manual}
+                className="mt-auto flex items-center justify-between rounded-xl border border-line-carbon px-4 py-3 font-mono text-xs font-bold uppercase tracking-[0.2em] text-paper transition-colors hover:border-rosso"
+              >
+                <span>
+                  Steering · <span className={manual ? "text-rosso" : "text-on-carbon-muted"}>{manual ? "Manual" : "Auto"}</span>
+                </span>
+                <span className="text-[10px] text-on-carbon-muted">{manual ? "← → to steer · M" : "Pedals only · M"}</span>
+              </button>
+              {/* DRS + wheel + pedals (touch + mouse) */}
               <button
                 onPointerDown={(e) => {
                   e.preventDefault();
@@ -730,7 +825,7 @@ export function DriveGame() {
                   toggleDrs();
                 }}
                 disabled={hud.drs === "off"}
-                className={`mt-auto touch-none select-none rounded-xl border py-3 font-mono text-xs font-bold uppercase tracking-[0.25em] transition-colors ${
+                className={`touch-none select-none rounded-xl border py-3 font-mono text-xs font-bold uppercase tracking-[0.25em] transition-colors ${
                   hud.drs === "open"
                     ? "border-green bg-green text-carbon"
                     : hud.drs === "avail"
@@ -743,6 +838,12 @@ export function DriveGame() {
               <div className="grid grid-cols-2 gap-3">
                 {(
                   [
+                    ...(manual
+                      ? ([
+                          ["left", "◀ Left", "border border-line-carbon bg-carbon-2"],
+                          ["right", "Right ▶", "border border-line-carbon bg-carbon-2"],
+                        ] as const)
+                      : []),
                     ["brake", "Brake", "bg-carbon-3"],
                     ["gas", "Throttle", "bg-green"],
                   ] as const
