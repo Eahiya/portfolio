@@ -282,17 +282,17 @@ Projects without an `image` get a generated poster (key metric over a telemetry 
 
 ## Opening film
 
-The hero film is third-party footage, so the file is **not in this repo** (`/public/media/hero.mp4` is git-ignored). Without it the hero shows its designed poster and everything else works.
+The hero plays `public/media/hero.mp4`, which is committed with the site. If it's missing or fails to load, the hero shows its designed poster and everything else works. It's third-party footage (Formula 1), so replace it if the rights holder ever asks.
 
-- **Locally:** put the trimmed clip at `public/media/hero.mp4`.
-- **In production:** upload the clip somewhere public (for example a Vercel Blob store) and set `NEXT_PUBLIC_HERO_VIDEO` to its URL in the project's environment variables, then redeploy.
+- **To swap it:** replace `public/media/hero.mp4` with another clip prepared as below.
+- **To host it elsewhere** (for example a Vercel Blob store): set `NEXT_PUBLIC_HERO_VIDEO` to its URL and redeploy.
 
-The clip was prepared with: first 53 s, H.264 with a keyframe every 2 s (clean looping and seeking), AAC audio with a short fade-out, `+faststart` so it starts before it has fully downloaded.
+The clip is prepared like this: first 53 s, 1080p at 30 fps, H.264 with a keyframe every 2 s (clean looping and seeking), AAC audio with a short fade-out, `+faststart` so it starts before it has fully downloaded.
 
 ```bash
-ffmpeg -i source.mp4 -map 0:v:0 -map 0:a:0 -t 53 -c:v libx264 -preset slower -tune film -crf 23 \
-  -maxrate 950k -bufsize 1900k -pix_fmt yuv420p -g 50 -keyint_min 25 -sc_threshold 0 \
-  -c:a aac -b:a 112k -af "afade=t=out:st=51.3:d=1.7" -movflags +faststart public/media/hero.mp4
+ffmpeg -i source.mp4 -map 0:v:0 -map 0:a:0? -t 53 -vf "fps=30,scale=-2:1080" -c:v libx264 -preset slow \
+  -tune film -crf 23 -maxrate 4M -bufsize 8M -profile:v high -pix_fmt yuv420p -g 60 -keyint_min 30 -sc_threshold 0 \
+  -c:a aac -b:a 128k -af "afade=t=out:st=51.3:d=1.7" -movflags +faststart public/media/hero.mp4
 ```
 
 ---

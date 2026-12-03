@@ -6,9 +6,9 @@ import { profile } from "@/data/profile";
 import { film, useIntroDone, useReducedMotion } from "@/lib/hooks";
 import { pitTo } from "./Extras";
 
-// Opening film: a self-hosted, 53-second clip (muted, looping). The file is
-// not in git — see README "Opening film". Point NEXT_PUBLIC_HERO_VIDEO at any
-// URL to host it elsewhere; if it's missing, the designed poster stays.
+// Opening film: a self-hosted, 53-second clip (muted, looping) at
+// public/media/hero.mp4 — see README "Opening film". Point NEXT_PUBLIC_HERO_VIDEO
+// at any URL to host it elsewhere; if it's missing, the designed poster stays.
 const VIDEO_SRC = process.env.NEXT_PUBLIC_HERO_VIDEO || "/media/hero.mp4";
 const WORDS = ["Driven", "by", "data"];
 
@@ -115,7 +115,7 @@ export function Hero() {
 
         {/* Headline */}
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center text-paper">
-          <h1 className="headline flex flex-wrap justify-center gap-x-[0.16em] text-[clamp(5.5rem,24vw,9rem)] md:text-[12.5vw] !font-semibold drop-shadow-[0_4px_30px_rgba(0,0,0,0.35)]">
+          <h1 className="headline flex flex-wrap justify-center gap-x-[0.16em] text-[clamp(4rem,19vw,7rem)] md:text-[8.5vw] !font-semibold drop-shadow-[0_4px_30px_rgba(0,0,0,0.35)]">
             <span className="sr-only">{profile.name} — </span>
             {WORDS.map((w, i) => (
               <span key={w} className="inline-block overflow-hidden pb-[0.04em]">
@@ -134,7 +134,7 @@ export function Hero() {
             initial={{ opacity: 0, y: 10 }}
             animate={go ? { opacity: 1, y: 0 } : {}}
             transition={{ delay: 0.7 }}
-            className="label mt-6 text-paper/85"
+            className="mt-6 font-mono text-sm font-semibold uppercase tracking-[0.18em] text-paper drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] md:mt-8 md:text-xl"
           >
             {profile.name} · #{profile.number} · {profile.role}
           </motion.p>
