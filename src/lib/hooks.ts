@@ -37,6 +37,10 @@ export const film = {
     filmListeners.forEach((l) => l());
   },
   isPlaying: () => filmPlaying,
+  /** The film can't play (blocked or removed): stop anyone waiting for it. */
+  failed() {
+    film.playing();
+  },
   subscribe(l: L) {
     filmListeners.add(l);
     return () => filmListeners.delete(l);

@@ -20,6 +20,7 @@ export function Hero() {
   const [src, setSrc] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [failed, setFailed] = useState(false);
   const sendRef = useRef<((func: Cmd, args?: unknown[]) => void) | null>(null);
 
   const go = useIntroDone(); // the preloader has lifted
@@ -56,10 +57,16 @@ export function Hero() {
 
     const onMsg = (e: MessageEvent) => {
       if (!/youtube(-nocookie)?\.com$/.test(new URL(e.origin).hostname)) return;
-      let data: { event?: string; info?: { playerState?: number; currentTime?: number } | number };
+      let data: { event?: string; info?: { playerState?: number; currentTime?: number } | number | null };
       try {
         data = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
       } catch {
+        return;
+      }
+      // e.g. 150/101: the owner blocks playback on other sites — keep the poster
+      if (data.event === "onError") {
+        setFailed(true);
+        film.failed();
         return;
       }
       const info = data.info;
@@ -119,7 +126,7 @@ export function Hero() {
           </span>
         </div>
 
-        {src && (
+        {src && !failed && (
           <iframe
             ref={frame}
             src={src}
