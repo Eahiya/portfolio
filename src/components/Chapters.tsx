@@ -1,16 +1,18 @@
 "use client";
 
-import { motion, useScroll, useTransform } from "motion/react";
+import { motion, useMotionValue, useScroll, useTransform, type MotionValue } from "motion/react";
 import Image from "next/image";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useReducedMotion } from "@/lib/hooks";
 import { certifications, otherAwards, projects, type Project } from "@/data/profile";
 import { pitTo } from "./Extras";
 import { Field, Reveal, RevealWords, SectionHeader, TabCard } from "./ui";
 
 /** Red livery slabs that sweep across as the section scrolls past. */
-function Slabs({ flip = false }: { flip?: boolean }) {
+function Slabs({ flip = false, progress }: { flip?: boolean; progress?: MotionValue<number> }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const { scrollYProgress: own } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const scrollYProgress = progress ?? own;
   const x1 = useTransform(scrollYProgress, [0, 1], flip ? ["30%", "-25%"] : ["-30%", "25%"]);
   const x2 = useTransform(scrollYProgress, [0, 1], flip ? ["55%", "-10%"] : ["-55%", "10%"]);
   return (
@@ -27,25 +29,85 @@ function Slabs({ flip = false }: { flip?: boolean }) {
   );
 }
 
-/** One sentence that drifts sideways as you scroll — never pins the page. */
+// Share of the pinned scroll spent holding still at each end, so the first
+// word can be read before it moves and the last one before the page moves on.
+const HOLD = 0.12;
+
+/**
+ * One sentence, read left to right: the section pins to the screen and the
+ * scroll slides the line across until its last word is in view.
+ */
 export function Manifesto() {
   const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const x = useTransform(scrollYProgress, [0, 1], ["35%", "-75%"]);
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const reduced = useReducedMotion();
+  const dist = useMotionValue(0);
+  const [height, setHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el || reduced) return;
+    const measure = () => {
+      // scrollWidth includes the side padding, so the last word stops one gutter from the edge.
+      const d = Math.max(0, el.scrollWidth - window.innerWidth);
+      dist.set(d);
+      // Roughly one pixel of scroll per pixel of travel, plus the two holds.
+      setHeight(window.innerHeight + d / (1 - 2 * HOLD));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener("resize", measure);
+    document.fonts?.ready.then(measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [reduced, dist]);
+
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  const x = useTransform([scrollYProgress, dist], ([p, d]: number[]) => {
+    const t = Math.min(1, Math.max(0, (p - HOLD) / (1 - 2 * HOLD)));
+    return -t * d;
+  });
+
+  const backdrop = (
+    <div aria-hidden className="absolute inset-0 opacity-60">
+      <div className="absolute left-[10%] top-1/3 h-40 w-[70%] -rotate-3 rounded-full bg-rosso/25 blur-3xl" />
+      <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_120px,rgba(245,243,239,0.035)_120px_121px)]" />
+    </div>
+  );
+
+  if (reduced) {
+    return (
+      <section className="carbon relative overflow-hidden py-48 md:py-64" aria-label="Manifesto">
+        {backdrop}
+        <p className="headline relative px-6 text-[clamp(4rem,12vw,11rem)] leading-[0.9] text-paper md:px-12">
+          Every tenth has a story in the data
+        </p>
+      </section>
+    );
+  }
+
   return (
-    <section ref={ref} className="carbon relative overflow-hidden py-48 md:py-64" aria-label="Manifesto">
-      <div aria-hidden className="absolute inset-0 opacity-60">
-        <div className="absolute left-[10%] top-1/3 h-40 w-[70%] -rotate-3 rounded-full bg-rosso/25 blur-3xl" />
-        <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_120px,rgba(245,243,239,0.035)_120px_121px)]" />
+    <section
+      ref={ref}
+      className="carbon relative"
+      style={{ height: height ? `${height}px` : "320vh" }}
+      aria-label="Manifesto"
+    >
+      <div className="sticky top-0 flex h-svh items-center overflow-hidden">
+        {backdrop}
+        <Slabs progress={scrollYProgress} />
+        <motion.p
+          ref={textRef}
+          style={{ x }}
+          className="headline relative whitespace-nowrap px-6 text-[clamp(6rem,19vw,17rem)] text-paper md:px-24"
+        >
+          Every tenth has a story in the data
+        </motion.p>
+        <Slabs flip progress={scrollYProgress} />
       </div>
-      <Slabs />
-      <motion.p
-        style={{ x }}
-        className="headline relative whitespace-nowrap text-[clamp(6rem,19vw,17rem)] text-paper"
-      >
-        Every tenth has a story in the data
-      </motion.p>
-      <Slabs flip />
     </section>
   );
 }
