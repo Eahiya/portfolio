@@ -31,7 +31,7 @@ The layout is editorial: tall condensed headlines, small capitalised labels, gre
 
 | Section | What it shows |
 |---|---|
-| **Preloader** | Once per visit: a counter that follows real loading (page, fonts, the film actually playing), five start lights, then "Enter" or "Enter with sound" and a red slab sweeps it away |
+| **Preloader** | On every load: a counter that follows real loading (page, fonts, the film actually playing), five start lights, then "Enter" or "Enter with sound" and a red slab sweeps it away |
 | **Opening film** (hero) | The first 53 seconds of the Formula 1 intro film, embedded from YouTube, muted and looping, under a giant "Driven by data" title. A designed poster shows until it plays (or if it can't) |
 | **The Driver** | A short statement, the portrait and background |
 | **Spec sheet** | Folder-tab cards: general info, headline stats (CGPA, marks), results, the #13 helmet in 3D, skills and education |
