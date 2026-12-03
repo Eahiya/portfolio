@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Titillium_Web } from "next/font/google";
+import { Big_Shoulders, JetBrains_Mono, Titillium_Web } from "next/font/google";
 import "./globals.css";
 
 const display = Titillium_Web({
   variable: "--font-display",
   subsets: ["latin"],
   weight: ["300", "400", "600", "700", "900"],
+});
+
+// Tall, condensed headline face for the big editorial type
+const headline = Big_Shoulders({
+  variable: "--font-headline",
+  subsets: ["latin"],
+  weight: ["600", "700", "800", "900"],
 });
 
 const mono = JetBrains_Mono({
@@ -26,8 +33,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-theme="light" className={`${display.variable} ${mono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">{children}</body>
+    <html lang="en" data-theme="light" className={`${display.variable} ${headline.variable} ${mono.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <div className="page-grid" aria-hidden />
+        {children}
+      </body>
     </html>
   );
 }

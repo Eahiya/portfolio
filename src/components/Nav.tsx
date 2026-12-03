@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import { nav, profile } from "@/data/profile";
 import { useEngineEnabled, useSoundEnabled } from "@/lib/hooks";
 import { sound } from "@/lib/sound";
@@ -8,8 +9,11 @@ import { pitTo } from "./Extras";
 
 export function Nav() {
   const [progress, setProgress] = useState(0);
+  const [overHero, setOverHero] = useState(true);
   const [active, setActive] = useState<string>("");
-  const [open, setOpen] = useState(false);
+  const [chapters, setChapters] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const chaptersRef = useRef<HTMLDivElement>(null);
   const soundOn = useSoundEnabled();
   const engineOn = useEngineEnabled();
 
@@ -17,14 +21,14 @@ export function Nav() {
     const onScroll = () => {
       const max = document.documentElement.scrollHeight - window.innerHeight;
       setProgress(max > 0 ? window.scrollY / max : 0);
+      const hero = document.getElementById("top");
+      setOverHero(!!hero && hero.getBoundingClientRect().bottom > 70);
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
 
     const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => e.isIntersecting && setActive(e.target.id));
-      },
+      (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
       { rootMargin: "-45% 0px -50% 0px" }
     );
     nav.forEach((n) => {
@@ -37,146 +41,201 @@ export function Nav() {
     };
   }, []);
 
-  const lap = Math.min(100, progress * 100);
+  // close the chapters list on outside click / Escape
+  useEffect(() => {
+    if (!chapters && !menu) return;
+    const onDown = (e: PointerEvent) => {
+      if (chapters && !chaptersRef.current?.contains(e.target as Node)) setChapters(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setChapters(false);
+        setMenu(false);
+      }
+    };
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [chapters, menu]);
+
+  const go = (id: string) => {
+    setChapters(false);
+    setMenu(false);
+    pitTo(id);
+  };
+  const light = overHero && !menu;
+  const current = nav.find((n) => n.id === active);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-paper/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
-        <a href="#top" className="group flex items-center gap-2.5" aria-label="Back to top">
-          <span className="grid h-9 w-9 place-items-center rounded-md bg-carbon font-mono text-sm font-bold text-paper transition group-hover:bg-rosso">
-            {profile.number}
-          </span>
-          <span className="text-lg font-black uppercase tracking-tight">
-            Eahiya<span className="text-rosso">.</span>
-          </span>
-        </a>
-
-        <nav className="hidden items-center gap-0.5 xl:flex" aria-label="Sections">
-          {nav.map((n) => (
-            <a
-              key={n.id}
-              href={`#${n.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                pitTo(n.id);
-              }}
-              className={`rounded-md px-2.5 py-2 text-sm font-semibold uppercase tracking-wide transition ${
-                active === n.id ? "bg-carbon text-paper" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              {n.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="flex items-center gap-3">
-          <span className="hidden font-mono text-xs text-ink-muted 2xl:inline tabular">
-            {nav.find((n) => n.id === active)?.turn ?? "GRID"} · {Math.round(lap)}%
-          </span>
-          <div className="hidden items-center gap-1 rounded-md border border-line p-1 md:flex" role="group" aria-label="Sound">
-            <button
-              onClick={() => {
-                sound.unlock();
-                sound.setEngineEnabled(!engineOn);
-              }}
-              aria-pressed={engineOn}
-              title={engineOn ? "Turn the engine sound off" : "Turn the engine sound on"}
-              className={`flex items-center gap-1.5 rounded px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
-                engineOn && soundOn ? "bg-carbon text-paper" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${engineOn && soundOn ? "bg-green" : "bg-ink-faint"}`} />
-              Engine {engineOn ? "on" : "off"}
-            </button>
-            <button
-              onClick={() => {
-                sound.unlock();
-                sound.setEnabled(!soundOn);
-              }}
-              aria-pressed={!soundOn}
-              aria-label={soundOn ? "Mute all sound" : "Unmute sound"}
-              title={soundOn ? "Mute all sound" : "Unmute sound"}
-              className="grid h-6 w-7 place-items-center rounded text-sm hover:bg-paper-3"
-            >
-              <span aria-hidden>{soundOn ? "🔊" : "🔇"}</span>
-            </button>
-          </div>
-          <a
-            href={profile.resume}
-            download
-            className="hidden rounded-md bg-rosso px-4 py-2 text-sm font-bold uppercase tracking-wide text-paper transition hover:bg-rosso-deep sm:inline-block"
-          >
-            Resume ↓
-          </a>
-          <button
-            className="grid h-10 w-10 place-items-center rounded-md border border-line md:hidden"
-            onClick={() => {
-              sound.unlock();
-              sound.setEnabled(!soundOn);
-            }}
-            aria-label={soundOn ? "Mute sound" : "Unmute sound"}
-            aria-pressed={soundOn}
-          >
-            <span aria-hidden>{soundOn ? "🔊" : "🔇"}</span>
-          </button>
-          <button
-            className="grid h-10 w-10 place-items-center rounded-md border border-line xl:hidden"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            aria-label="Menu"
-          >
-            <span className="font-mono text-lg leading-none">{open ? "×" : "≡"}</span>
-          </button>
-        </div>
+    <>
+      {/* lap progress */}
+      <div className="fixed inset-x-0 top-0 z-[60] h-[2px]">
+        <div className="h-full bg-rosso transition-[width] duration-150" style={{ width: `${progress * 100}%` }} />
       </div>
 
-      {/* Lap progress — sector-coloured */}
-      <div className="h-[3px] w-full bg-paper-3">
-        <div
-          className="h-full bg-rosso transition-[width] duration-150"
-          style={{ width: `${lap}%` }}
-        />
-      </div>
+      {/* Logo tab, notched into the hero frame's corner */}
+      <a
+        href="#top"
+        onClick={(e) => {
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        aria-label={`${profile.name} — back to top`}
+        className="notch-tl fixed left-2 top-2 z-50 flex items-end gap-0.5 rounded-br-[18px] bg-paper pb-2.5 pl-3 pr-4 pt-2 md:left-3 md:top-3 md:pb-3 md:pl-4 md:pr-5"
+      >
+        <span className="headline text-[2.6rem] italic leading-none md:text-5xl">EA</span>
+        <span className="headline text-[2.6rem] italic leading-none text-rosso md:text-5xl">13</span>
+      </a>
 
-      {open && (
-        <nav className="border-t border-line bg-paper px-4 py-3 xl:hidden" aria-label="Mobile sections">
-          {nav.map((n) => (
-            <a
-              key={n.id}
-              href={`#${n.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                setOpen(false);
-                pitTo(n.id);
-              }}
-              className="flex items-center justify-between border-b border-line py-3 text-base font-semibold uppercase last:border-0"
-            >
-              {n.label}
-              <span className="font-mono text-xs text-ink-muted">{n.turn}</span>
-            </a>
-          ))}
+      {/* Right-hand controls */}
+      <div
+        className={`fixed right-5 top-5 z-50 flex items-center gap-5 transition-colors md:right-8 md:top-7 ${
+          light ? "text-paper" : "text-ink"
+        }`}
+      >
+        <div ref={chaptersRef} className="relative hidden sm:block">
           <button
-            onClick={() => {
-              sound.unlock();
-              sound.setEngineEnabled(!engineOn);
-            }}
-            aria-pressed={engineOn}
-            className="flex w-full items-center justify-between border-b border-line py-3 text-base font-semibold uppercase"
+            onClick={() => setChapters((o) => !o)}
+            aria-expanded={chapters}
+            className="label flex items-center gap-2.5 py-2"
           >
-            Engine sound
-            <span className={`rounded px-2 py-0.5 font-mono text-xs ${engineOn ? "bg-carbon text-paper" : "bg-paper-3 text-ink-muted"}`}>
-              {engineOn ? "On" : "Off"}
+            {current ? <span className="text-rosso">{current.turn}</span> : null}
+            Chapters
+            <span aria-hidden className={`inline-block transition-transform ${chapters ? "rotate-180" : ""}`}>
+              ⌄
             </span>
           </button>
-          <a
-            href={profile.resume}
-            download
-            className="mt-3 block rounded-md bg-rosso px-4 py-3 text-center font-bold uppercase text-paper"
+          <AnimatePresence>
+            {chapters && (
+              <motion.ol
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="absolute right-0 top-full mt-2 w-64 overflow-hidden rounded-[14px] bg-paper p-2 text-ink shadow-2xl ring-1 ring-line"
+              >
+                {nav.map((n) => (
+                  <li key={n.id}>
+                    <a
+                      href={`#${n.id}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        go(n.id);
+                      }}
+                      className={`flex items-center justify-between rounded-[10px] px-3 py-2.5 text-sm font-semibold uppercase tracking-wide transition hover:bg-paper-2 ${
+                        active === n.id ? "bg-paper-2" : ""
+                      }`}
+                    >
+                      {n.label}
+                      <span className={`font-mono text-[11px] ${active === n.id ? "text-rosso" : "text-ink-faint"}`}>{n.turn}</span>
+                    </a>
+                  </li>
+                ))}
+              </motion.ol>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <button
+          onClick={() => setMenu((o) => !o)}
+          aria-expanded={menu}
+          aria-label={menu ? "Close menu" : "Open menu"}
+          className="flex h-10 w-10 flex-col items-end justify-center gap-[7px]"
+        >
+          <span className={`block h-[3px] rounded-full bg-current transition-all ${menu ? "w-8 translate-y-[5px] rotate-45" : "w-9"}`} />
+          <span className={`block h-[3px] rounded-full bg-current transition-all ${menu ? "w-8 -translate-y-[5px] -rotate-45" : "w-7"}`} />
+        </button>
+      </div>
+
+      {/* Full menu */}
+      <AnimatePresence>
+        {menu && (
+          <motion.div
+            initial={{ clipPath: "inset(0 0 100% 0)" }}
+            animate={{ clipPath: "inset(0 0 0% 0)" }}
+            exit={{ clipPath: "inset(0 0 100% 0)" }}
+            transition={{ duration: 0.5, ease: [0.76, 0, 0.24, 1] }}
+            className="fixed inset-0 z-40 overflow-y-auto bg-paper"
           >
-            Download Resume
-          </a>
-        </nav>
-      )}
-    </header>
+            <div className="mx-auto grid min-h-full max-w-7xl gap-12 px-4 pb-10 pt-28 md:grid-cols-[1.4fr_1fr] md:px-8">
+              <ol className="space-y-1">
+                {nav.map((n, i) => (
+                  <motion.li
+                    key={n.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.15 + i * 0.03 }}
+                  >
+                    <a
+                      href={`#${n.id}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        go(n.id);
+                      }}
+                      className="group flex items-baseline gap-4"
+                    >
+                      <span className="font-mono text-xs text-ink-faint">{n.turn}</span>
+                      <span className="headline text-5xl transition group-hover:text-rosso md:text-7xl">{n.label}</span>
+                    </a>
+                  </motion.li>
+                ))}
+              </ol>
+
+              <div className="space-y-8 md:pt-4">
+                <div>
+                  <p className="label text-ink-muted">Sound</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      onClick={() => {
+                        sound.unlock();
+                        sound.setEnabled(!soundOn);
+                      }}
+                      aria-pressed={soundOn}
+                      className={`label rounded-[10px] px-4 py-2.5 ${soundOn ? "bg-carbon text-paper" : "bg-paper-2"}`}
+                    >
+                      Effects {soundOn ? "on" : "off"}
+                    </button>
+                    <button
+                      onClick={() => {
+                        sound.unlock();
+                        sound.setEngineEnabled(!engineOn);
+                      }}
+                      aria-pressed={engineOn}
+                      className={`label rounded-[10px] px-4 py-2.5 ${engineOn && soundOn ? "bg-carbon text-paper" : "bg-paper-2"}`}
+                    >
+                      Engine {engineOn ? "on" : "off"}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <p className="label text-ink-muted">Contact</p>
+                  <ul className="mt-3 space-y-2 text-lg font-semibold">
+                    <li>
+                      <a href={`mailto:${profile.email}`} className="hover:text-rosso">{profile.email}</a>
+                    </li>
+                    <li>
+                      <a href={profile.linkedin} target="_blank" rel="noreferrer" className="hover:text-rosso">LinkedIn ↗</a>
+                    </li>
+                    <li>
+                      <a href={profile.github} target="_blank" rel="noreferrer" className="hover:text-rosso">GitHub ↗</a>
+                    </li>
+                  </ul>
+                </div>
+                <a
+                  href={profile.resume}
+                  download
+                  className="label inline-flex rounded-[10px] bg-rosso px-6 py-3.5 text-paper hover:bg-rosso-deep"
+                >
+                  Download CV ↓
+                </a>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

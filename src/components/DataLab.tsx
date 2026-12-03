@@ -146,8 +146,8 @@ export function DataLab() {
       <div className="mx-auto max-w-7xl px-4 md:px-8" ref={ref}>
         <SectionHeader
           onCarbon
-          sector="S1"
-          index="02"
+          sector="S2"
+          index="06"
           kicker="Data Lab"
           title="Every lap is a dataset."
           intro="A fictional circuit, simulated from first principles in your browser: corner radius → grip-limited speed → acceleration and braking passes → speed, throttle, brake and gear. Hover or drag the traces to scrub the lap."

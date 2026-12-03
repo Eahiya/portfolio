@@ -11,9 +11,9 @@
 */
 :root {
   /* 70 — paper */
-  --paper: #f5f3ef;
-  --paper-2: #ebe8e2;
-  --paper-3: #dedad2;
+  --paper: #f1f1ef;
+  --paper-2: #e4e4e1;
+  --paper-3: #d6d6d2;
 
   /* 30 — carbon */
   --carbon: #141417;
@@ -66,6 +66,7 @@
   --color-green: var(--sector-green);
   --color-yellow: var(--sector-yellow);
   --font-sans: var(--font-display);
+  --font-headline: var(--font-headline);
   --font-display: var(--font-display);
   --font-mono: var(--font-mono);
 }
@@ -76,6 +77,8 @@ html {
 }
 
 body {
+  position: relative;
+  overflow-x: clip;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-display), system-ui, sans-serif;
@@ -177,3 +180,129 @@ body {
   animation: streak 0.35s linear infinite;
 }
 @keyframes streak { from { background-position: 0 0; } to { background-position: 0 120px; } }
+
+/* ---------- Editorial layer ------------------------------------------ */
+
+/* Faint perspective grid behind the whole page, like a technical drawing */
+.page-grid {
+  position: fixed;
+  inset: -40vh -40vw;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(20, 20, 23, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 20, 23, 0.045) 1px, transparent 1px);
+  background-size: 72px 72px;
+  transform: perspective(1400px) rotateX(28deg) rotateZ(-7deg);
+  transform-origin: 50% 40%;
+}
+
+/* Tall condensed display type */
+.headline {
+  font-family: var(--font-headline), var(--font-display), sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+}
+
+/* Small caps label: "● LABEL" */
+.label {
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+/* Folder-tab cards. The tab is a separate element sitting on the card's top edge. */
+.tab-card {
+  position: relative;
+  background: var(--paper-2);
+  border-radius: 14px 0 14px 14px;
+}
+.tab-card > .tab {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  display: flex;
+  align-items: center;
+  gap: 2.25rem;
+  height: 32px;
+  padding: 0 16px 0 28px;
+  background: var(--paper-2);
+  border-radius: 12px 12px 0 0;
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%);
+}
+.tab-card > .tab::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+.tab-card.on-carbon,
+.tab-card.on-carbon > .tab {
+  background: var(--carbon-2);
+  color: var(--on-carbon);
+}
+.tab-card.on-carbon > .tab::before { background: var(--rosso); }
+
+/* Fake inverse corners for notches cut into the hero frame */
+.notch-tl::after,
+.notch-br::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+}
+.notch-tl::after {
+  left: 100%;
+  top: 0;
+  background: radial-gradient(circle at 100% 100%, transparent 17.5px, var(--paper) 18px);
+}
+.notch-br::after {
+  right: 100%;
+  bottom: 0;
+  background: radial-gradient(circle at 0 0, transparent 17.5px, var(--paper) 18px);
+}
+.notch-tl::before,
+.notch-br::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+}
+.notch-tl::before {
+  left: 0;
+  top: 100%;
+  background: radial-gradient(circle at 100% 100%, transparent 17.5px, var(--paper) 18px);
+}
+.notch-br::before {
+  right: 0;
+  bottom: 100%;
+  background: radial-gradient(circle at 0 0, transparent 17.5px, var(--paper) 18px);
+}
+
+/* Background video sized like object-fit: cover */
+.video-cover {
+  container-type: size;
+}
+.video-cover iframe {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100cqw, 177.78cqh);
+  height: max(100cqh, 56.25cqw);
+  transform: translate(-50%, -50%) scale(1.18);
+  border: 0;
+  pointer-events: none;
+}
+
+@keyframes scroll-cue {
+  0% { transform: scaleY(0); transform-origin: top; }
+  45% { transform: scaleY(1); transform-origin: top; }
+  55% { transform: scaleY(1); transform-origin: bottom; }
+  100% { transform: scaleY(0); transform-origin: bottom; }
+}
+.scroll-cue { animation: scroll-cue 2.2s cubic-bezier(.76,0,.24,1) infinite; }

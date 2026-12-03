@@ -37,14 +37,17 @@ export function RaceLine() {
       const height = document.documentElement.scrollHeight;
       const cx = Math.max(30, (window.innerWidth - 1280) / 4);
       const A = Math.min(22, cx - 12);
-      let d = `M ${cx} 90`;
+      // start below the full-bleed hero film
+      const hero = document.getElementById("top");
+      const y0 = hero ? hero.getBoundingClientRect().bottom + window.scrollY + 30 : 90;
+      let d = `M ${cx} ${y0}`;
       const turns: Geo["turns"] = [];
       nav.forEach((n, i) => {
         const el = document.getElementById(n.id);
         if (!el) return;
         const y = el.getBoundingClientRect().top + window.scrollY + 40;
         const s = i % 2 ? -1 : 1;
-        d += ` L ${cx} ${y - 140} C ${cx} ${y - 60}, ${cx + A * s} ${y - 70}, ${cx + A * s} ${y} C ${cx + A * s} ${y + 70}, ${cx} ${y + 60}, ${cx} ${y + 140}`;
+        d += ` L ${cx} ${Math.max(y - 140, y0)} C ${cx} ${y - 60}, ${cx + A * s} ${y - 70}, ${cx + A * s} ${y} C ${cx + A * s} ${y + 70}, ${cx} ${y + 60}, ${cx} ${y + 140}`;
         turns.push({ y, x: cx + A * s, label: n.turn });
       });
       d += ` L ${cx} ${height - 60}`;
