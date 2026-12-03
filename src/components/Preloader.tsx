@@ -6,7 +6,7 @@ import { profile } from "@/data/profile";
 import { film, intro } from "@/lib/hooks";
 import { sound } from "@/lib/sound";
 
-/** Key the layout's inline script reads, so returning visitors never see a flash. */
+/** Set after the first entry; a refresh in the same tab then enters a little sooner. */
 export const SEEN_KEY = "eahiya-intro-seen";
 
 type Phase = "load" | "lights" | "ready" | "exit" | "gone";
@@ -14,11 +14,12 @@ type Phase = "load" | "lights" | "ready" | "exit" | "gone";
 const FILM_TIMEOUT = 4000; // stop waiting for YouTube after this (blocked, slow, etc.)
 const MIN_TIME = 1600; // the counter never finishes faster than this
 const AUTO_ENTER = 3500; // enter by itself if nobody clicks
+const AUTO_ENTER_REPEAT = 1500; // quicker on a refresh in the same tab
 
 const STATUS = ["Warming the tyres", "Loading the film", "Checking telemetry", "Grid ready"];
 
 /**
- * Loader shown once per visit. The counter follows real loading (page, fonts,
+ * Loader shown on every page load. The counter follows real loading (page, fonts,
  * and the opening film actually playing), then five start lights go out and a
  * red slab sweeps the screen away to reveal the film already running.
  */
@@ -29,11 +30,10 @@ export function Preloader() {
   const [covered, setCovered] = useState(false);
   const done = useRef(false);
 
-  // Skip entirely for returning visitors and reduced motion.
+  // Plays on every load; skipped only for reduced motion.
   useEffect(() => {
-    const seen = document.documentElement.dataset.intro === "seen";
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (seen || reduced) {
+    if (reduced) {
       intro.done();
       const t = setTimeout(() => setPhase("gone"), 0);
       return () => clearTimeout(t);
@@ -112,7 +112,8 @@ export function Preloader() {
   // Enter by itself after a while; Enter key works too.
   useEffect(() => {
     if (phase !== "ready") return;
-    const t = setTimeout(() => enter(false), AUTO_ENTER);
+    const repeat = document.documentElement.dataset.intro === "seen";
+    const t = setTimeout(() => enter(false), repeat ? AUTO_ENTER_REPEAT : AUTO_ENTER);
     const onKey = (e: KeyboardEvent) => e.key === "Enter" && enter(false);
     window.addEventListener("keydown", onKey);
     return () => {

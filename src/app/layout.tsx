@@ -35,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" data-theme="light" suppressHydrationWarning className={`${display.variable} ${headline.variable} ${mono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        {/* Mark returning visitors before first paint so the preloader never flashes */}
+        {/* Mark a refresh in the same tab, so the preloader can enter a little sooner */}
         <script
           dangerouslySetInnerHTML={{
             __html: `try{if(sessionStorage.getItem("eahiya-intro-seen"))document.documentElement.dataset.intro="seen"}catch(e){}`,
