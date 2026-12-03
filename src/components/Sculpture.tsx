@@ -19,6 +19,21 @@ export function Sculpture() {
   const cornerRef = useRef<HTMLSpanElement>(null);
   const modeRef = useRef<HTMLSpanElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const dotRef = useRef<SVGCircleElement>(null);
+  const clipRef = useRef<SVGRectElement>(null);
+  const cursorRef = useRef<SVGLineElement>(null);
+
+  // circuit map and full-lap speed trace for the dashboard strip
+  const hud = useMemo(() => {
+    const { samples, bounds, length } = lap;
+    const pad = 40;
+    const vb = `${bounds.minX - pad} ${-bounds.maxY - pad} ${bounds.maxX - bounds.minX + pad * 2} ${bounds.maxY - bounds.minY + pad * 2}`;
+    const step = Math.max(1, Math.floor(samples.length / 240));
+    const map = samples.filter((_, i) => i % step === 0).map((s, i) => `${i ? "L" : "M"}${s.x.toFixed(1)},${(-s.y).toFixed(1)}`).join(" ") + " Z";
+    const trace = samples.filter((_, i) => i % step === 0).map((s, i) => `${i ? "L" : "M"}${((s.d / length) * 1000).toFixed(1)},${(58 - (s.speed / 340) * 54).toFixed(1)}`).join(" ");
+    const strokeW = (bounds.maxX - bounds.minX) / 40;
+    return { vb, map, trace, strokeW, length };
+  }, [lap]);
 
   useEffect(() => {
     const sec = section.current!;
@@ -55,6 +70,12 @@ export function Sculpture() {
             if (thrRef.current) thrRef.current.style.transform = `scaleX(${sample.throttle / 100})`;
             if (brkRef.current) brkRef.current.style.transform = `scaleX(${sample.brake / 100})`;
             if (cornerRef.current) cornerRef.current.textContent = lastCorner;
+            dotRef.current?.setAttribute("cx", String(sample.x));
+            dotRef.current?.setAttribute("cy", String(-sample.y));
+            const fx = (sample.d / hud.length) * 1000;
+            clipRef.current?.setAttribute("width", String(fx));
+            cursorRef.current?.setAttribute("x1", String(fx));
+            cursorRef.current?.setAttribute("x2", String(fx));
             if (modeRef.current) modeRef.current.textContent = mode === "chase" ? "Chase cam · scroll to drive" : "Overview · live lap";
           },
         });
@@ -95,7 +116,7 @@ export function Sculpture() {
       window.removeEventListener("resize", onResize);
       scene?.dispose();
     };
-  }, [lap]);
+  }, [lap, hud]);
 
   return (
     <section id="sculpture" ref={section} className="relative bg-[#0e0e11] text-paper" style={{ height: "340vh" }} aria-label="3D telemetry sculpture">
@@ -121,7 +142,7 @@ export function Sculpture() {
               The lap, <span className="text-rosso">sculpted.</span>
             </h2>
             <p className="mt-3 max-w-xl text-sm text-on-carbon-muted md:text-base">
-              Every sample from the Data Lab, built in 3D. Wall height is speed, with a contour every 20 km/h. White is full throttle and{" "}
+              Every sample from the Data Lab, built in 3D. Wall height is speed, with a line every 20 km/h and labels at 100, 200 and 300. White is full throttle and{" "}
               <span className="text-rosso">red is braking</span>. Scroll to ride along, then keep going to pull out.
             </p>
           </div>
@@ -138,7 +159,32 @@ export function Sculpture() {
                 <span className="flex items-center gap-1.5"><i className="h-2 w-2 bg-rosso" />Braking</span>
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line-carbon bg-line-carbon font-mono tabular sm:grid-cols-6">
+            <div className="mb-px grid grid-cols-[76px_1fr] gap-px overflow-hidden rounded-t-lg border border-b-0 border-line-carbon bg-line-carbon sm:grid-cols-[112px_1fr]">
+              <div className="bg-[#141417]/90 p-2">
+                <svg viewBox={hud.vb} className="h-14 w-full sm:h-16" aria-hidden>
+                  <path d={hud.map} fill="none" stroke="#3a3a42" strokeWidth={hud.strokeW * 1.6} strokeLinejoin="round" />
+                  <path d={hud.map} fill="none" stroke="#f5f3ef" strokeOpacity={0.55} strokeWidth={hud.strokeW * 0.35} strokeLinejoin="round" />
+                  <circle ref={dotRef} r={hud.strokeW * 1.4} fill="#d40000" stroke="#f5f3ef" strokeWidth={hud.strokeW * 0.4} />
+                </svg>
+              </div>
+              <div className="relative bg-[#141417]/90 px-3 py-2">
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-on-carbon-muted">Speed trace · lap</p>
+                <svg viewBox="0 0 1000 60" preserveAspectRatio="none" className="mt-1 h-10 w-full sm:h-11" aria-hidden>
+                  <defs>
+                    <clipPath id="sculpt-drawn">
+                      <rect ref={clipRef} x="0" y="0" width="0" height="60" />
+                    </clipPath>
+                  </defs>
+                  {[100, 200, 300].map((v) => (
+                    <line key={v} x1="0" x2="1000" y1={58 - (v / 340) * 54} y2={58 - (v / 340) * 54} stroke="#26262d" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+                  ))}
+                  <path d={hud.trace} fill="none" stroke="#3a3a42" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                  <path d={hud.trace} fill="none" stroke="#d40000" strokeWidth="2" vectorEffect="non-scaling-stroke" clipPath="url(#sculpt-drawn)" />
+                  <line ref={cursorRef} x1="0" x2="0" y1="0" y2="60" stroke="#f5f3ef" strokeOpacity="0.7" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+                </svg>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-px overflow-hidden rounded-b-lg border border-line-carbon bg-line-carbon font-mono tabular sm:grid-cols-6">
               {[
                 ["Dist", <><span ref={distRef}>0000</span><small className="text-on-carbon-muted"> m</small></>],
                 ["Speed", <><span ref={speedRef} className="text-paper">0</span><small className="text-on-carbon-muted"> km/h</small></>],
