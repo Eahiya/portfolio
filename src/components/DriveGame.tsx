@@ -17,7 +17,8 @@ const TRACK_HALF = 6.5;
 const KERB = 1.4;
 const BARRIER = 18.5;
 const STEERING = "eahiya-steering";
-const STEER_GRIP = 1.15; // manual steering: a little grip in hand so you can correct at the limit
+const STEER_GRIP = 1.2; // manual steering: grip in hand so you can correct at the limit
+const STEER_ASSIST = 0.8; // the wheel settles at 80% of the lock a corner needs; you add the rest
 const CAM_LABEL: Record<CamMode, string> = { chase: "Chase", tcam: "T-cam", tv: "TV" };
 // split colours, F1-style: purple = faster than the optimal ghost, green = personal best, yellow = slower
 const SPLIT = { purple: "#a855f7", green: "#22c55e", yellow: "#eab308" } as const;
@@ -316,12 +317,17 @@ export function DriveGame() {
           // Steering: the wheel ramps toward the key held. The car turns as tightly as the wheel
           // asks, up to what the tyres can hold (v²·κ ≤ grip), so too much speed means understeer.
           const kTrack = curv[i];
+          // Light assist: with no key held the wheel settles at most of the lock the corner
+          // needs, so the car drifts wide slowly instead of going straight on. Keys add to it.
           const want = (keys.current.left ? 1 : 0) - (keys.current.right ? 1 : 0);
-          const rate = want === 0 ? 5 : want * S.steer < 0 ? 6 : 4;
-          S.steer += Math.max(-rate * dt, Math.min(rate * dt, want - S.steer));
-          const beyond = Math.abs(S.lat) > TRACK_HALF + KERB;
           const vv = Math.max(S.v, 3);
-          const kWant = S.steer * Math.min(1 / 8, 1.8 / vv);
+          const auth = Math.min(1 / 8, 1.8 / vv); // curvature at full lock
+          const base = Math.max(-1, Math.min(1, (STEER_ASSIST * curv[Math.min(N - 1, i + 2)]) / auth));
+          const target = Math.max(-1, Math.min(1, base + want));
+          const rate = want === 0 ? 5 : want * (S.steer - base) < 0 ? 6 : 4;
+          S.steer += Math.max(-rate * dt, Math.min(rate * dt, target - S.steer));
+          const beyond = Math.abs(S.lat) > TRACK_HALF + KERB;
+          const kWant = S.steer * auth;
           const kCap = (LAT_G * STEER_GRIP * (beyond ? 0.55 : 1)) / (vv * vv);
           const kCar = Math.max(-kCap, Math.min(kCap, kWant));
           if (Math.abs(kWant) > kCap * 1.1 && S.v > 18 && Math.random() < dt * 6) sound.skid(0.25);
