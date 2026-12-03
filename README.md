@@ -31,12 +31,14 @@ The layout is editorial: tall condensed headlines, small capitalised labels, gre
 
 | Section | What it shows |
 |---|---|
+| **Preloader** | Once per visit: a counter that follows real loading (page, fonts, the film actually playing), five start lights, then "Enter" or "Enter with sound" and a red slab sweeps it away |
 | **Opening film** (hero) | The first 53 seconds of the Formula 1 intro film, embedded from YouTube, muted and looping, under a giant "Driven by data" title. A designed poster shows until it plays (or if it can't) |
 | **The Driver** | A short statement, the portrait and background |
 | **Spec sheet** | Folder-tab cards: general info, headline stats (CGPA, marks), results, the #13 helmet in 3D, skills and education |
 | **Manifesto** | One sentence that drifts sideways as you scroll, between red slabs (it never pins the page) |
 | **Projects** | The career story: one chapter per project with summary, details, key metric and stack |
 | **Certifications** | Folder-tab cards, plus other honours |
+| **The Paddock** | Divider into the interactive half, with shortcuts to each piece |
 | **The Lap, Sculpted** | The same lap in 3D: a wall whose height is speed. Scroll rides along in a chase cam, then pulls out to an orbiting overview |
 | **Hot Lap** | A playable 3D lap of Circuito 13 against a ghost car driving the optimal lap |
 | **Data Lab** | A physics-based telemetry simulation with a track map and scrubbable charts |
@@ -143,9 +145,10 @@ A bonus reaction test reproduces the start-light sequence with a random hold tim
 ### Details
 
 - **Sound:** engine note, start-light beeps and radio clicks are all synthesized with the Web Audio API (no audio files). The header has an **Engine on/off** switch for the engine note alone, and a speaker button to mute everything; on mobile both are in the header and menu. Choices are remembered.
-- **Pit-stop transitions:** navigation links wipe the screen with a carbon "Box · Box" panel before jumping to the section.
+- **Section wipes:** navigation links sweep a red slanted slab across the screen, showing the section name, before jumping there.
+- **Dashboard:** a small speed chip in the corner that expands on hover, and opens fully in the Data Lab and Strategy sections.
 - **Easter eggs:** type `13`, `box` or `drs`, or enter the Konami code.
-- **Accessibility:** respects `prefers-reduced-motion`. With it on, the opening film, wipes, cursor and particle effects are skipped. Game keys only work after you click the game, so they never hijack page scrolling.
+- **Accessibility:** respects `prefers-reduced-motion`. With it on, the preloader, opening film, wipes, cursor and particle effects are skipped. Game keys only work after you click the game, so they never hijack page scrolling.
 
 ---
 

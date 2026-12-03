@@ -21,11 +21,15 @@ export function Nav() {
     const onScroll = () => {
       const max = document.documentElement.scrollHeight - window.innerHeight;
       setProgress(max > 0 ? window.scrollY / max : 0);
-      const hero = document.getElementById("top");
-      setOverHero(!!hero && hero.getBoundingClientRect().bottom > 70);
+      // light controls whenever a dark (carbon) surface sits under them
+      const under = document
+        .elementsFromPoint(window.innerWidth - 40, 44)
+        .find((el) => !el.closest("[data-nav], .preloader"));
+      setOverHero(!!under?.closest(".carbon, [data-dark]"));
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("intro:done", onScroll);
 
     const io = new IntersectionObserver(
       (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
@@ -37,6 +41,7 @@ export function Nav() {
     });
     return () => {
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("intro:done", onScroll);
       io.disconnect();
     };
   }, []);
@@ -92,6 +97,7 @@ export function Nav() {
 
       {/* Right-hand controls */}
       <div
+        data-nav
         className={`fixed right-5 top-5 z-50 flex items-center gap-5 transition-colors md:right-8 md:top-7 ${
           light ? "text-paper" : "text-ink"
         }`}

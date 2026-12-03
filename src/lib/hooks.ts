@@ -25,6 +25,27 @@ export function useIntroDone() {
   return useSyncExternalStore(intro.subscribe, intro.isDone, () => false);
 }
 
+// ---- opening film ------------------------------------------------------
+// The hero reports when the film is actually playing; the preloader waits for
+// it and can ask for sound (a click is what lets browsers play audio).
+let filmPlaying = false;
+const filmListeners = new Set<L>();
+export const film = {
+  playing() {
+    if (filmPlaying) return;
+    filmPlaying = true;
+    filmListeners.forEach((l) => l());
+  },
+  isPlaying: () => filmPlaying,
+  subscribe(l: L) {
+    filmListeners.add(l);
+    return () => filmListeners.delete(l);
+  },
+  wantSound() {
+    window.dispatchEvent(new Event("film:sound"));
+  },
+};
+
 // ---- sound toggle -------------------------------------------------------
 export function useSoundEnabled() {
   return useSyncExternalStore(sound.subscribe, sound.isEnabled, () => true);

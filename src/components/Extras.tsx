@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { toast, useToasts } from "@/lib/hooks";
+import { nav } from "@/data/profile";
 import { sound } from "@/lib/sound";
 
 /** Crosshair cursor ring that trails the pointer and grows over interactive things. */
@@ -135,10 +136,10 @@ export function pitTo(id: string) {
     return;
   }
   const w = document.createElement("div");
-  w.className = "pointer-events-none fixed inset-0 z-[80] flex";
-  w.innerHTML = `<div class="pit-wipe flex h-full w-full items-center justify-center" style="background:var(--carbon)">
-    <div class="stripe absolute inset-y-0 right-0 w-6"></div>
-    <span class="font-mono text-sm uppercase tracking-[0.4em]" style="color:var(--paper)">Box · Box · ${id.replace("-", " ")}</span></div>`;
+  w.className = "pointer-events-none fixed inset-0 z-[80] overflow-hidden";
+  w.innerHTML = `<div class="pit-wipe absolute -inset-y-10 -left-1/2 flex w-[200%] items-center justify-center" style="background:var(--rosso);transform:translateX(-100%) skewX(-18deg)">
+    <div class="absolute inset-y-0 right-[6%] w-5" style="background:var(--paper)"></div>
+    <span class="headline text-6xl md:text-8xl" style="color:var(--paper);transform:skewX(18deg)">${nav.find((n) => n.id === id)?.label ?? (id === "sculpture" ? "The lap, sculpted" : id.replace("-", " "))}</span></div>`;
   document.body.appendChild(w);
   sound.beep(420, 0.08, "square", 0.04);
   setTimeout(() => {

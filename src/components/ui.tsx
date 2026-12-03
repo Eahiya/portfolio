@@ -86,3 +86,45 @@ export function Field({ label, children, dark = false }: { label: string; childr
     </div>
   );
 }
+
+/**
+ * Words slide up out of a mask, one after another, when scrolled into view.
+ * `parts`: plain strings, or { b: "..." } for bold runs.
+ */
+export function RevealWords({
+  parts,
+  className,
+  stagger = 0.018,
+}: {
+  parts: (string | { b: string })[];
+  className?: string;
+  stagger?: number;
+}) {
+  const words = parts.flatMap((p) => {
+    const bold = typeof p !== "string";
+    return (bold ? p.b : p).split(/\s+/).filter(Boolean).map((w) => ({ w, bold }));
+  });
+  return (
+    <motion.p
+      className={className}
+      initial="hidden"
+      whileInView="shown"
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{ staggerChildren: stagger }}
+    >
+      <span className="sr-only">{words.map((x) => x.w).join(" ")}</span>
+      {words.map((x, i) => [
+        i > 0 ? " " : null,
+        <span key={i} aria-hidden className="inline-block overflow-hidden pb-[0.12em] align-bottom">
+          <motion.span
+            className={`inline-block ${x.bold ? "font-bold" : ""}`}
+            variants={{ hidden: { y: "110%" }, shown: { y: "0%" } }}
+            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {x.w}
+          </motion.span>
+        </span>,
+      ])}
+    </motion.p>
+  );
+}
