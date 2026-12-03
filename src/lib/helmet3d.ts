@@ -2,8 +2,9 @@
 // Proportions follow a modern closed-face F1 helmet: a tall egg-shaped shell,
 // a big see-through visor standing proud of the face with a sun strip, carbon
 // pivot plates and tear-off posts, a chin bar that juts forward with vent
-// slots, a jaw line that rises under the cheeks, a padded liner and a neck roll.
-// The livery is original, in the #13 colours.
+// slots and a strake underneath, a rear spoiler, a jaw line that rises under
+// the cheeks and a neck roll. The lens is clear over the paint, with a dark eye
+// port in a rubber gasket. The livery is original, in the #13 colours.
 
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -67,7 +68,7 @@ function inEyePort(phi: number, theta: number, open = true) {
   const rel = (phi - Math.PI / 2) / (V_PHI / 2);
   if (Math.abs(rel) > 1.02) return false;
   const v = (theta - V_TOP) / ((V_BOT - V_TOP) * (1 + 0.1 * (1 - rel * rel)));
-  const [v0, v1, w] = open ? [0.3, 0.9, 0.86] : [-0.02, 1.02, 1.01];
+  const [v0, v1, w] = open ? [0.38, 0.88, 0.8] : [0.33, 0.93, 0.85]; // closed = with the rubber gasket
   if (v < v0 || v > v1) return false;
   return Math.abs(rel) < w * (1 - 0.16 * Math.abs(v * 2 - 1) ** 2.5);
 }
@@ -128,8 +129,6 @@ function frameAt(phi: number, theta: number, lift = 0) {
   return { p: p.addScaledVector(n, lift), q, n };
 }
 
-// stripe bands follow a slight forward rake, like the visor line
-const bandY = (d: THREE.Vector3) => d.y + 0.05 * d.z;
 
 /** Paint the shell livery per pixel from 3D direction (equirectangular UVs of a full sphere). */
 function paintLivery(fontFamily: string) {
@@ -145,8 +144,6 @@ function paintLivery(fontFamily: string) {
   const RED: [number, number, number] = [212, 0, 0];
   const WHITE: [number, number, number] = [245, 243, 239];
   const INK: [number, number, number] = [20, 20, 23];
-  const rL = dirFrom(-0.36, Math.PI / 2);
-  const rR = dirFrom(Math.PI + 0.36, Math.PI / 2);
   const d = new THREE.Vector3();
 
   for (let y = 0; y < H; y++) {
@@ -158,34 +155,20 @@ function paintLivery(fontFamily: string) {
       const CARBON: [number, number, number] = [carbon, carbon, carbon + 4];
       let c: [number, number, number] = RED;
 
-      const yb = bandY(d);
-      // brow band over the visor: white / carbon / white, sweeping round the back
-      if (yb > 0.44 && yb < 0.46) c = WHITE;
-      else if (yb >= 0.46 && yb < 0.54) c = CARBON;
-      else if (yb >= 0.54 && yb < 0.56) c = WHITE;
-      // jaw band: frames the bottom of the eye port and wraps the chin bar
-      if (yb < -0.22 && yb > -0.24) c = WHITE;
-      else if (yb <= -0.24 && yb > -0.38) c = CARBON;
-      else if (yb <= -0.38 && yb > -0.4) c = WHITE;
+      // Modern livery: red top, a dark lower rear that sweeps up toward the back of the
+      // helmet, outlined in white, and a white flash running back from the visor over the crown.
+      const sweep = d.y + 0.32 * d.z - 0.18 * Math.max(0, -d.z) ** 2;
+      if (sweep < -0.36) c = CARBON;
+      else if (sweep < -0.32) c = WHITE;
+      else if (sweep < -0.3) c = INK;
+      const flash = d.y - 0.55 * d.z;
+      if (d.z < 0.35 && flash > 0.78 && flash < 0.86 && Math.abs(d.x) < 0.75) c = WHITE;
+      if (d.z < 0.35 && flash >= 0.86 && flash < 0.88 && Math.abs(d.x) < 0.75) c = INK;
+      // centre line over the crown
+      if (Math.abs(d.x) < 0.012 && d.y > 0.55) c = WHITE;
 
-      // dark under the visor, so its edge never shows paint through the lens
-      if (inEyePort(phi, theta, false)) c = INK;
-
-      // centre stripe over the crown
-      const ax = Math.abs(d.x);
-      if (yb >= 0.56) {
-        if (ax < 0.02) c = RED;
-        else if (ax < 0.075) c = WHITE;
-        else if (ax < 0.09) c = INK;
-      }
-
-      // side roundels
-      for (const r of [rL, rR]) {
-        const a = Math.acos(Math.min(1, d.dot(r)));
-        if (a < 0.2) c = WHITE;
-        if (a > 0.17 && a < 0.18) c = RED;
-        if (a >= 0.2 && a < 0.225) c = INK;
-      }
+      // the eye port (dark, seen through the lens) inside a black rubber gasket
+      if (inEyePort(phi, theta, false)) c = inEyePort(phi, theta) ? [9, 9, 11] : [30, 30, 34];
 
       const i = (y * W + x) * 4;
       px[i] = c[0];
@@ -198,12 +181,13 @@ function paintLivery(fontFamily: string) {
 
   // text: equirect pixels are not square on the sphere, compensate horizontally
   const sx = W / (Math.PI * 2) / (H / Math.PI);
-  const text = (s: string, phi: number, theta: number, size: number, weight: number, color: string, spacing = 0) => {
+  const text = (s: string, phi: number, theta: number, size: number, weight: number, color: string, spacing = 0, italic = false) => {
     for (const wrap of [0, W, -W]) {
       g.save();
       g.translate((phi / (Math.PI * 2)) * W + wrap, (theta / Math.PI) * H);
       g.scale(sx, 1);
-      g.font = `${weight} ${size}px ${fontFamily}`;
+      if (italic) g.transform(1, 0, -0.22, 1, 0, 0);
+      g.font = `${italic ? "italic " : ""}${weight} ${size}px ${fontFamily}`;
       g.fillStyle = color;
       g.textAlign = "center";
       g.textBaseline = "middle";
@@ -212,14 +196,14 @@ function paintLivery(fontFamily: string) {
       g.restore();
     }
   };
-  text("13", -0.36, Math.PI / 2 + 0.01, 92, 900, "#141417");
-  text("13", Math.PI + 0.36, Math.PI / 2 + 0.01, 92, 900, "#141417");
-  const thLow = Math.acos(-0.31);
-  text("EAHIYA", -0.1, thLow, 34, 800, "#f5f3ef", 10);
-  text("EAHIYA", Math.PI + 0.1, thLow, 34, 800, "#f5f3ef", 10);
-  text("#13", Math.PI * 1.5, thLow, 40, 900, "#f5f3ef", 4);
-  text("EAHIYA", Math.PI * 1.5, Math.acos(0.5), 22, 800, "#f5f3ef", 8);
-
+  // italic race number on each side, behind the visor pivot, with a drop shadow
+  for (const phi of [-0.55, Math.PI + 0.55]) {
+    const th = Math.PI / 2 - 0.12;
+    text("13", phi + 0.012, th + 0.012, 150, 900, "#141417", 0, true);
+    text("13", phi, th, 150, 900, "#f5f3ef", 0, true);
+  }
+  text("#13", Math.PI * 1.5, Math.acos(-0.05), 70, 900, "#f5f3ef", 4, true);
+  text("EAHIYA", Math.PI * 1.5, Math.acos(0.42), 30, 800, "#141417", 10);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -235,17 +219,18 @@ function paintVisor(fontFamily: string) {
   cv.width = W;
   cv.height = H;
   const g = cv.getContext("2d")!;
+  // a clear lens with a light smoke: the paint shows through, the open eye port reads dark
   const lens = g.createLinearGradient(0, 0, 0, H);
-  lens.addColorStop(0, "rgba(44,52,64,0.62)");
-  lens.addColorStop(0.6, "rgba(24,30,38,0.55)");
-  lens.addColorStop(1, "rgba(16,18,22,0.7)");
+  lens.addColorStop(0, "rgba(30,34,44,0.3)");
+  lens.addColorStop(1, "rgba(30,34,44,0.16)");
   g.fillStyle = lens;
   g.fillRect(0, 0, W, H);
-  // border
+  // the lens edge catches a little light
+  g.fillStyle = "rgba(20,20,24,0.45)";
+  g.fillRect(0, 0, W * 0.012, H);
+  g.fillRect(W * 0.988, 0, W * 0.012, H);
+  g.fillRect(0, H * 0.985, W, H * 0.015);
   g.fillStyle = "#121214";
-  g.fillRect(0, 0, W * 0.07, H);
-  g.fillRect(W * 0.93, 0, W * 0.07, H);
-  g.fillRect(0, H * 0.9, W, H * 0.1);
   // sun strip
   const strip = H * 0.28;
   g.fillRect(0, 0, W, strip);
@@ -315,7 +300,7 @@ export function createHelmet(canvas: HTMLCanvasElement, opts: { reducedMotion: b
   const carbon = new THREE.MeshPhysicalMaterial({ color: 0x1b1b1f, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 });
 
   const helmet = new THREE.Group();
-  helmet.add(new THREE.Mesh(shellGeometry(1, true), paint));
+  helmet.add(new THREE.Mesh(shellGeometry(1, false), paint));
   // padded liner, seen through the eye port and the neck opening
   helmet.add(new THREE.Mesh(shellGeometry(0.94, false), liner));
 
@@ -361,25 +346,24 @@ export function createHelmet(canvas: HTMLCanvasElement, opts: { reducedMotion: b
     for (let k = 1; k < 12; k++) loop.push(visorAt(1, k / 12, 1.026));
     for (let i = 48; i >= 0; i--) loop.push(visorAt(i / 48, 1, 1.026));
     for (let k = 11; k > 0; k--) loop.push(visorAt(0, k / 12, 1.026));
-    helmet.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 320, 0.014, 8, true), rubber));
+    helmet.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 320, 0.006, 6, true), rubber));
     // eye-port seal along the bottom of the lens
     const seal: THREE.Vector3[] = [];
-    for (let i = 0; i <= 48; i++) seal.push(visorAt(0.05 + (0.9 * i) / 48, 1, 1.006));
-    helmet.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(seal), 200, 0.026, 8), rubber));
+    for (let i = 0; i <= 48; i++) seal.push(visorAt(0.08 + (0.84 * i) / 48, 0.9, 1.004));
+    helmet.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(seal), 200, 0.016, 8), rubber));
   }
 
   // visor pivots: a carbon plate with a chrome pivot screw and a ratchet screw
   for (const side of [-1, 1]) {
     const phi = Math.PI / 2 + side * (V_PHI / 2 + 0.04);
     const f = frameAt(phi, V_TOP + 0.3 * (V_BOT - V_TOP), 0.025);
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.03, 48), carbon);
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.022, 40), carbon);
     plate.position.copy(f.p);
     plate.quaternion.copy(f.q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
-    plate.scale.set(1, 1, 0.8);
+    plate.scale.set(1.25, 1, 0.75);
     helmet.add(plate);
     for (const [r, off] of [
-      [0.055, 0],
-      [0.028, 0.085],
+      [0.034, 0],
     ] as const) {
       const screw = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, 0.03, 32), chrome);
       screw.position.copy(f.p).addScaledVector(f.n, 0.022);
@@ -431,6 +415,53 @@ export function createHelmet(canvas: HTMLCanvasElement, opts: { reducedMotion: b
         m.scale.set(1, 1, 0.5);
         helmet.add(m);
       }
+  }
+
+  // ---- aero parts that make it a racing helmet ----
+  // A strip of surface along the shell, standing out along its normal: rows of
+  // (phi, theta) points, pushed out by `out(t)` across the strip (t: 0 at the shell -> 1 at the lip).
+  const strip = (pts: [number, number][], out: (t: number) => [number, number], mat: THREE.Material) => {
+    const pos: number[] = [];
+    const idx: number[] = [];
+    const steps = 4;
+    pts.forEach(([phi, theta], k) => {
+      const f = frameAt(phi, theta);
+      const upDir = new THREE.Vector3(0, 1, 0).applyQuaternion(f.q);
+      for (let j = 0; j <= steps; j++) {
+        const [n, u] = out(j / steps);
+        const p = f.p.clone().addScaledVector(f.n, n).addScaledVector(upDir, u);
+        pos.push(p.x, p.y, p.z);
+        if (k < pts.length - 1 && j < steps) {
+          const a = k * (steps + 1) + j;
+          const b = a + steps + 1;
+          idx.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat);
+    helmet.add(m);
+    return m;
+  };
+  const carbonDS = carbon.clone();
+  carbonDS.side = THREE.DoubleSide;
+  // rear spoiler: a lip across the back of the crown, kicking up and out
+  {
+    const pts: [number, number][] = [];
+    for (let k = 0; k <= 40; k++) pts.push([Math.PI * 1.5 + (k / 40 - 0.5) * 1.5, Math.acos(0.42 - 0.12 * ((k / 40 - 0.5) * 2) ** 2)]);
+    strip(pts, (t) => [0.075 * t, 0.035 * t * t], carbonDS);
+  }
+  // chin strake: a thin splitter under the chin bar
+  {
+    const pts: [number, number][] = [];
+    for (let k = 0; k <= 30; k++) {
+      const phi = Math.PI / 2 + (k / 30 - 0.5) * 1.3;
+      pts.push([phi, edgeTheta(phi) - 0.06]);
+    }
+    strip(pts, (t) => [0.07 * t, -0.02 * t], carbonDS);
   }
 
   scene.add(helmet);
