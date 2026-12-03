@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Opening film: third-party footage, kept out of the public repo (see README)
+/public/media/hero.mp4
