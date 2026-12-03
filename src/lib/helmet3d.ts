@@ -1,10 +1,10 @@
 // Real-time 3D #13 helmet, built entirely in code (no model files).
-// Proportions follow a modern closed-face F1 helmet: a tall egg-shaped shell,
-// a big see-through visor standing proud of the face with a sun strip, carbon
-// pivot plates and tear-off posts, a chin bar that juts forward with vent
-// slots and a strake underneath, a rear spoiler, a jaw line that rises under
-// the cheeks and a neck roll. The lens is clear over the paint, with a dark eye
-// port in a rubber gasket. The livery is original, in the #13 colours.
+// Proportions follow a modern closed-face F1 helmet: a long egg-shaped crown that
+// drops almost straight down to a level bottom edge, a big clear visor that wraps
+// round the sides and tapers into carbon pivot plates, a sun strip and a forehead
+// band, a chin bar that juts forward with vent slots and a spoiler underneath,
+// HANS anchor posts, a smoked rear spoiler and a neck roll. The livery is original,
+// in the #13 colours, with flake in the paint and the small labels a real one carries.
 
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -15,23 +15,26 @@ const smooth = (a: number, b: number, x: number) => {
 };
 const bell = (x: number, c: number, w: number) => Math.exp(-(((x - c) / w) ** 2));
 
-/** Bottom edge height for a direction: low at the nape and the chin, rising under the jaw. */
-const edgeY = (dz: number) => -0.64 - 0.45 * dz * dz - 0.12 * Math.max(0, -dz);
+/** Bottom edge height for a direction: nearly level, a touch lower at the nape and the chin. */
+const edgeY = (dz: number) => -0.7 - 0.1 * dz * dz - 0.04 * Math.max(0, -dz);
 
 /** Unit direction on the base sphere -> helmet surface point. Front = +Z. */
 function shape(d: THREE.Vector3, out = new THREE.Vector3()) {
   const back = Math.max(0, -d.z);
   const low = smooth(-0.1, -0.9, d.y);
   const face = smooth(0.25, 0.95, d.z);
-  const x = d.x * (0.87 - 0.15 * low * smooth(0.1, 0.9, d.z)); // narrower at the chin
-  let y = d.y * (d.y > 0 ? 1.1 : 1.06);
-  let z = d.z * 1.08;
-  z -= 0.05 * back * smooth(0.1, 0.9, d.y); // crown runs long at the back
-  z -= 0.1 * face * face * bell(d.y, 0.08, 0.32); // flatter face behind the visor
-  z += 0.27 * face * bell(d.y, -0.52, 0.27); // the chin bar juts forward
-  y -= 0.08 * face * low; // ...and runs low
-  const flare = 1 + 0.05 * back * smooth(-0.5, -0.9, d.y); // slight flick at the nape
-  return out.set(x * flare, y, z * flare);
+  // Below the ears a sphere tucks under like a ball; a helmet drops almost straight
+  // down to a wide, level bottom edge. Push the lower half back out.
+  const r = Math.max(0.3, Math.hypot(d.x, d.z));
+  const fill = 1 + (Math.pow(r, -0.62) - 1) * smooth(0, -0.45, d.y);
+  const x = d.x * fill * (0.86 - 0.1 * low * smooth(0.1, 0.9, d.z)); // narrower at the chin
+  let y = d.y * (d.y > 0 ? 1.04 : 1.02);
+  let z = d.z * fill * 1.13;
+  z -= 0.06 * back * smooth(0.1, 0.9, d.y); // crown runs long, then the back drops
+  z -= 0.08 * face * face * bell(d.y, 0.1, 0.32); // flatter face behind the visor
+  z += 0.2 * face * bell(d.y, -0.5, 0.25); // the chin bar juts forward
+  y -= 0.05 * face * low; // ...and runs low
+  return out.set(x, y, z);
 }
 const deform = shape;
 
@@ -53,24 +56,31 @@ function edgeTheta(phi: number) {
 const edgePoint = (phi: number) => shape(dirFrom(phi, edgeTheta(phi)));
 
 // Visor / eye port, in (u: rear-left -> rear-right, v: top -> bottom) over the face.
-const V_PHI = 2.45;
-const V_TOP = Math.acos(0.45);
-const V_BOT = Math.acos(-0.2);
+// The lens wraps well round the sides and tapers into the pivots, as a real one does:
+// towards each end its top and bottom edges close in on the pivot height V_PIV.
+const V_PHI = 2.8;
+const V_TOP = Math.acos(0.5);
+const V_BOT = Math.acos(-0.27);
+const V_PIV = 0.3;
+const taper = (rel: number) => 1 - 0.72 * smooth(0.5, 1, Math.abs(rel));
+const vSpan = (rel: number) => (V_BOT - V_TOP) * (1 + 0.1 * (1 - rel * rel));
 function visorDir(u: number, v: number) {
   const rel = u * 2 - 1;
-  const e = Math.abs(v * 2 - 1);
-  const phi = Math.PI / 2 + rel * (V_PHI / 2) * (1 - 0.16 * e ** 2.5);
-  const theta = V_TOP + v * (V_BOT - V_TOP) * (1 + 0.1 * (1 - rel * rel));
-  return dirFrom(phi, theta);
+  const phi = Math.PI / 2 + rel * (V_PHI / 2);
+  const vt = V_PIV + (v - V_PIV) * taper(rel);
+  return dirFrom(phi, V_TOP + vt * vSpan(rel));
 }
 /** Is this direction inside the open eye port (behind the clear part of the lens)? */
 function inEyePort(phi: number, theta: number, open = true) {
   const rel = (phi - Math.PI / 2) / (V_PHI / 2);
-  if (Math.abs(rel) > 1.02) return false;
-  const v = (theta - V_TOP) / ((V_BOT - V_TOP) * (1 + 0.1 * (1 - rel * rel)));
-  const [v0, v1, w] = open ? [0.38, 0.88, 0.8] : [0.33, 0.93, 0.85]; // closed = with the rubber gasket
+  const [v0, v1, w] = open ? [0.4, 0.9, 0.7] : [0.35, 0.95, 0.75]; // closed = with the rubber gasket
+  if (Math.abs(rel) > w) return false;
+  const v = V_PIV + ((theta - V_TOP) / vSpan(rel) - V_PIV) / taper(rel);
   if (v < v0 || v > v1) return false;
-  return Math.abs(rel) < w * (1 - 0.16 * Math.abs(v * 2 - 1) ** 2.5);
+  // rounded corners at the rear of the port
+  const e = (Math.abs(rel) - (w - 0.12)) / 0.12;
+  const m = Math.abs(v - (v0 + v1) / 2) / ((v1 - v0) / 2);
+  return e <= 0 || e * e + m ** 6 <= 1;
 }
 
 /** The shell as a grid from the crown down to the bottom edge. UVs are the sphere's
@@ -144,6 +154,7 @@ function paintLivery(fontFamily: string) {
   const RED: [number, number, number] = [212, 0, 0];
   const WHITE: [number, number, number] = [245, 243, 239];
   const INK: [number, number, number] = [20, 20, 23];
+  const RED_DEEP: [number, number, number] = [150, 0, 0];
   const d = new THREE.Vector3();
 
   for (let y = 0; y < H; y++) {
@@ -166,6 +177,17 @@ function paintLivery(fontFamily: string) {
       if (d.z < 0.35 && flash >= 0.86 && flash < 0.88 && Math.abs(d.x) < 0.75) c = INK;
       // centre line over the crown
       if (Math.abs(d.x) < 0.012 && d.y > 0.55) c = WHITE;
+
+      // forehead band above the lens, the slot a sponsor would take, with a red pinstripe on top
+      const dphi = (phi - Math.PI / 2) / 0.95;
+      const bandTop = V_TOP - 0.21 + 0.07 * dphi * dphi;
+      if (Math.abs(dphi) < 1 && theta > bandTop && theta < V_TOP - 0.02) c = theta < bandTop + 0.014 ? RED_DEEP : INK;
+
+      // metallic flake in the paint
+      if (c === RED) {
+        const n = (Math.imul(x * 73856093 ^ y * 19349663, 83492791) >>> 24) / 255;
+        c = [RED[0] + Math.round((n - 0.5) * 18), 0, Math.round(n * 6)];
+      }
 
       // the eye port (dark, seen through the lens) inside a black rubber gasket
       if (inEyePort(phi, theta, false)) c = inEyePort(phi, theta) ? [9, 9, 11] : [30, 30, 34];
@@ -204,6 +226,54 @@ function paintLivery(fontFamily: string) {
   }
   text("#13", Math.PI * 1.5, Math.acos(-0.05), 70, 900, "#f5f3ef", 4, true);
   text("EAHIYA", Math.PI * 1.5, Math.acos(0.42), 30, 800, "#141417", 10);
+  // the band over the lens
+  text("EVERY TENTH COUNTS", Math.PI / 2, V_TOP - 0.11, 26, 800, "#f5f3ef", 8);
+
+  // small rectangular decals, as a helmet carries its maker's and safety labels
+  const decal = (phi: number, theta: number, w: number, h: number, bg: string, label: string, fg: string, size: number) => {
+    for (const wrap of [0, W, -W]) {
+      g.save();
+      g.translate((phi / (Math.PI * 2)) * W + wrap, (theta / Math.PI) * H);
+      g.scale(sx, 1);
+      g.fillStyle = bg;
+      g.beginPath();
+      g.roundRect(-w / 2, -h / 2, w, h, h * 0.18);
+      g.fill();
+      g.font = `800 ${size}px ${fontFamily}`;
+      g.fillStyle = fg;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "3px";
+      g.fillText(label, 0, 1);
+      g.restore();
+    }
+  };
+  for (const side of [-1, 1]) {
+    // on the cheek, below the pivot
+    decal(Math.PI / 2 + side * 0.95, Math.acos(-0.3), 96, 30, "#f5f3ef", "AERO·13", "#141417", 17);
+    // on the carbon, behind the number
+    decal(Math.PI / 2 + side * 2.2, Math.acos(-0.42), 110, 26, "#d40000", "CARBON", "#f5f3ef", 15);
+  }
+  // homologation label low on the back
+  decal(Math.PI * 1.5, Math.acos(-0.5), 74, 22, "#c9ccd2", "8860·2018", "#141417", 12);
+
+  // crown vents: two short slots each side of the centre line
+  for (const side of [-1, 1])
+    for (const k of [0, 1]) {
+      const phi = Math.PI / 2 + side * (0.16 + k * 0.17);
+      for (const wrap of [0, W, -W]) {
+        g.save();
+        g.translate((phi / (Math.PI * 2)) * W + wrap, ((0.62 + k * 0.05) / Math.PI) * H);
+        g.scale(sx, 1);
+        g.fillStyle = "#0b0b0d";
+        g.beginPath();
+        g.roundRect(-22, -7, 44, 14, 7);
+        g.fill();
+        g.fillStyle = "rgba(255,255,255,0.35)";
+        g.fillRect(-18, -7, 36, 2);
+        g.restore();
+      }
+    }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -357,13 +427,14 @@ export function createHelmet(canvas: HTMLCanvasElement, opts: { reducedMotion: b
   for (const side of [-1, 1]) {
     const phi = Math.PI / 2 + side * (V_PHI / 2 + 0.04);
     const f = frameAt(phi, V_TOP + 0.3 * (V_BOT - V_TOP), 0.025);
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.022, 40), carbon);
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.105, 0.022, 40), carbon);
     plate.position.copy(f.p);
     plate.quaternion.copy(f.q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
-    plate.scale.set(1.25, 1, 0.75);
+    plate.scale.set(1.3, 1, 0.8);
     helmet.add(plate);
     for (const [r, off] of [
       [0.034, 0],
+      [0.02, 0.075],
     ] as const) {
       const screw = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, 0.03, 32), chrome);
       screw.position.copy(f.p).addScaledVector(f.n, 0.022);
@@ -448,11 +519,26 @@ export function createHelmet(canvas: HTMLCanvasElement, opts: { reducedMotion: b
   };
   const carbonDS = carbon.clone();
   carbonDS.side = THREE.DoubleSide;
-  // rear spoiler: a lip across the back of the crown, kicking up and out
+  const carbonMatte = new THREE.MeshStandardMaterial({ color: 0x151518, roughness: 0.7, side: THREE.DoubleSide });
+  // rear spoiler: a wide lip of smoked polycarbonate across the back of the crown,
+  // kicking up and out, with a carbon root where it is bonded to the shell
   {
+    const smoked = new THREE.MeshPhysicalMaterial({
+      color: 0x2a2a30,
+      transparent: true,
+      opacity: 0.45,
+      roughness: 0.05,
+      clearcoat: 1,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
     const pts: [number, number][] = [];
-    for (let k = 0; k <= 40; k++) pts.push([Math.PI * 1.5 + (k / 40 - 0.5) * 1.5, Math.acos(0.42 - 0.12 * ((k / 40 - 0.5) * 2) ** 2)]);
-    strip(pts, (t) => [0.075 * t, 0.035 * t * t], carbonDS);
+    for (let k = 0; k <= 48; k++) {
+      const t = (k / 48 - 0.5) * 2;
+      pts.push([Math.PI * 1.5 + t * 1.05, Math.acos(0.4 - 0.16 * t * t)]);
+    }
+    strip(pts, (t) => [0.1 * t, 0.06 * t * t], smoked);
+    strip(pts, (t) => [0.02 * t, 0.002 * t], carbonDS);
   }
   // chin strake: a thin splitter under the chin bar
   {
@@ -461,7 +547,25 @@ export function createHelmet(canvas: HTMLCanvasElement, opts: { reducedMotion: b
       const phi = Math.PI / 2 + (k / 30 - 0.5) * 1.3;
       pts.push([phi, edgeTheta(phi) - 0.06]);
     }
-    strip(pts, (t) => [0.07 * t, -0.02 * t], carbonDS);
+    strip(pts, (t) => [0.06 * t, -0.015 * t], carbonMatte);
+  }
+
+  // HANS anchors: the posts low on each side that tether the helmet to the shoulders
+  for (const side of [-1, 1]) {
+    const phi = Math.PI / 2 + side * 1.95;
+    const f = frameAt(phi, edgeTheta(phi) - 0.3, 0.012);
+    const toAxis = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+    const parts: [number, number, number, THREE.Material][] = [
+      [0.078, 0.03, 0, rubber],
+      [0.04, 0.02, 0.022, chrome],
+      [0.018, 0.012, 0.034, rubber],
+    ];
+    for (const [r, h, off, mat] of parts) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, h, 32), mat);
+      m.position.copy(f.p).addScaledVector(f.n, off);
+      m.quaternion.copy(f.q).multiply(toAxis);
+      helmet.add(m);
+    }
   }
 
   scene.add(helmet);
