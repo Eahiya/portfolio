@@ -6,15 +6,10 @@ import { profile } from "@/data/profile";
 import { film, intro } from "@/lib/hooks";
 import { sound } from "@/lib/sound";
 
-/** Set after the first entry; a refresh in the same tab then enters a little sooner. */
-export const SEEN_KEY = "eahiya-intro-seen";
-
 type Phase = "load" | "lights" | "ready" | "exit" | "gone";
 
 const FILM_TIMEOUT = 4000; // stop waiting for YouTube after this (blocked, slow, etc.)
 const MIN_TIME = 1600; // the counter never finishes faster than this
-const AUTO_ENTER = 3500; // enter by itself if nobody clicks
-const AUTO_ENTER_REPEAT = 1500; // quicker on a refresh in the same tab
 
 const STATUS = ["Warming the tyres", "Loading the film", "Checking telemetry", "Grid ready"];
 
@@ -103,24 +98,8 @@ export function Preloader() {
       sound.setEnabled(true);
       film.wantSound();
     }
-    try {
-      sessionStorage.setItem(SEEN_KEY, "1");
-    } catch {}
     setPhase("exit");
   }, []);
-
-  // Enter by itself after a while; Enter key works too.
-  useEffect(() => {
-    if (phase !== "ready") return;
-    const repeat = document.documentElement.dataset.intro === "seen";
-    const t = setTimeout(() => enter(false), repeat ? AUTO_ENTER_REPEAT : AUTO_ENTER);
-    const onKey = (e: KeyboardEvent) => e.key === "Enter" && enter(false);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [phase, enter]);
 
   // Sweep: the slab covers the screen, the loader drops out behind it, the slab leaves.
   useEffect(() => {
