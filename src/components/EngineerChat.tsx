@@ -14,7 +14,8 @@ export function EngineerChat() {
   const introDone = useIntroDone();
   const inLap = useSectionInView("hot-lap");
   const in3d = useSectionInView("sculpture", 0.05);
-  const inGame = inLap || in3d;
+  const onHero = useSectionInView("top", 0.3);
+  const inGame = inLap || in3d || onHero;
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([
     { role: "assistant", content: "Radio check. I'm Eahiya's race engineer — ask me anything about his projects, skills or experience." },

@@ -27,20 +27,20 @@ The site does more than describe data work. It runs some in the browser: a lap o
 
 **The scroll is the race.** On wide screens a racing line runs down the left edge of the page and a car follows it as you scroll. Every section is a corner (T1–T9). A steering-wheel dashboard shows rev lights, speed and gear driven by how fast you scroll, plus a minimap of the car's position on the circuit.
 
-![Intro — particles form the name after lights out](docs/intro.png)
+The layout is editorial: tall condensed headlines, small capitalised labels, grey folder-tab cards with hairline rules, and red livery slabs between sections, all on an off-white page with a faint perspective grid.
 
 | Section | What it shows |
 |---|---|
-| **Intro** | Five start lights with synthesized beeps; particles then assemble into the name |
-| **Lights Out** (hero) | An original #13 helmet in real-time 3D (follows the pointer, drag to spin), a letter-by-letter title and count-up stats |
-| **Driver Profile** | Background, education and a spec sheet |
-| **Data Lab** | A physics-based telemetry simulation with a track map and scrubbable charts |
+| **Opening film** (hero) | The first 53 seconds of the Formula 1 intro film, embedded from YouTube, muted and looping, under a giant "Driven by data" title. A designed poster shows until it plays (or if it can't) |
+| **The Driver** | A short statement, the portrait and background |
+| **Spec sheet** | Folder-tab cards: general info, headline stats (CGPA, marks), results, the #13 helmet in 3D, skills and education |
+| **Manifesto** | One sentence that drifts sideways as you scroll, between red slabs (it never pins the page) |
+| **Projects** | The career story: one chapter per project with summary, details, key metric and stack |
+| **Certifications** | Folder-tab cards, plus other honours |
 | **The Lap, Sculpted** | The same lap in 3D: a wall whose height is speed. Scroll rides along in a chase cam, then pulls out to an orbiting overview |
-| **Pit Wall** | Skills shown as telemetry channels |
-| **The Garage** | Projects shown as car setup sheets |
 | **Hot Lap** | A playable 3D lap of Circuito 13 against a ghost car driving the optimal lap |
+| **Data Lab** | A physics-based telemetry simulation with a track map and scrubbable charts |
 | **Beat the Strategist** | An interactive pit-strategy game and a reaction-time start test |
-| **Season Review** | An awards podium, the certification classification and a timeline |
 | **Live Timing** | GitHub stats pulled from the GitHub API and refreshed hourly |
 | **Team Radio** | Contact details, a working contact form and a resume download |
 
@@ -140,16 +140,12 @@ A 52-lap race with a 21.5 s pit loss and a rule that two different compounds mus
 
 A bonus reaction test reproduces the start-light sequence with a random hold time and jump-start detection.
 
-### The Garage
-
-![The Garage](docs/garage.png)
-
 ### Details
 
 - **Sound:** engine note, start-light beeps and radio clicks are all synthesized with the Web Audio API (no audio files). The header has an **Engine on/off** switch for the engine note alone, and a speaker button to mute everything; on mobile both are in the header and menu. Choices are remembered.
 - **Pit-stop transitions:** navigation links wipe the screen with a carbon "Box · Box" panel before jumping to the section.
 - **Easter eggs:** type `13`, `box` or `drs`, or enter the Konami code.
-- **Accessibility:** respects `prefers-reduced-motion`. With it on, the intro, wipes, cursor and particle effects are skipped. Game keys only work after you click the game, so they never hijack page scrolling.
+- **Accessibility:** respects `prefers-reduced-motion`. With it on, the opening film, wipes, cursor and particle effects are skipped. Game keys only work after you click the game, so they never hijack page scrolling.
 
 ---
 
@@ -199,10 +195,10 @@ src/
 │   ├── api/engineer/      # AI race engineer (streams NDJSON)
 │   └── globals.css        # design tokens (70/30/10)
 ├── components/            # one component per section
-│   ├── Hero.tsx  Profile.tsx  DataLab.tsx  PitWall.tsx
-│   ├── Garage.tsx  StrategyLab.tsx  ReactionTest.tsx
-│   ├── Season.tsx  GithubStats.tsx  Contact.tsx  Footer.tsx
-│   ├── Intro.tsx  Helmet.tsx  Helmet3D.tsx  RaceLine.tsx  Dashboard.tsx
+│   ├── Hero.tsx  Driver.tsx (driver + spec sheet)  Chapters.tsx (manifesto, projects, certifications)
+│   ├── DataLab.tsx  StrategyLab.tsx  ReactionTest.tsx
+│   ├── GithubStats.tsx  Contact.tsx  Footer.tsx
+│   ├── Helmet.tsx  Helmet3D.tsx  RaceLine.tsx  Dashboard.tsx
 │   ├── DriveGame.tsx  EngineerChat.tsx  Extras.tsx  fx.tsx  Sculpture.tsx
 │   └── Nav.tsx  ui.tsx
 ├── data/
@@ -273,8 +269,11 @@ All content lives in **`src/data/profile.ts`**, so updating the site never means
   // ...
   live: "https://your-app.vercel.app",
   repo: "https://github.com/Eahiya/your-repo",
+  image: "/images/pit-strategy.webp", // optional screenshot in public/images
 }
 ```
+
+Projects without an `image` get a generated poster (key metric over a telemetry trace). The portrait lives at `public/images/eahiya-portrait.webp`; the opening film's YouTube ID and clip length are constants at the top of `src/components/Hero.tsx`.
 
 ---
 

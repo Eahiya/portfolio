@@ -40,30 +40,49 @@ export function SectionHeader({
   intro?: string;
   onCarbon?: boolean;
 }) {
+  const muted = onCarbon ? "text-on-carbon-muted" : "text-ink-muted";
   return (
     <Reveal className="mb-10 md:mb-14">
-      <div
-        className={`flex items-center gap-3 font-mono text-xs uppercase tracking-[0.2em] ${
-          onCarbon ? "text-on-carbon-muted" : "text-ink-muted"
-        }`}
-      >
-        <span className="rounded-sm bg-rosso px-1.5 py-0.5 font-semibold text-paper">{sector}</span>
-        <span className="font-bold text-ink-faint">T{Number(index)}</span>
-        <span className={`h-px flex-1 ${onCarbon ? "bg-line-carbon" : "bg-line"}`} />
+      <div className={`h-px w-full max-w-sm ${onCarbon ? "bg-on-carbon/40" : "bg-ink/40"}`} />
+      <div className={`label mt-4 flex items-center gap-4 ${onCarbon ? "text-on-carbon" : "text-ink"}`}>
+        <span className="h-[7px] w-[7px] rounded-full bg-rosso" />
         <span>{kicker}</span>
+        <span className={muted}>
+          {sector} · T{Number(index)}
+        </span>
       </div>
-      <h2 className="mt-5 text-4xl font-black uppercase leading-[0.95] tracking-tight md:text-6xl">
-        {title}
-      </h2>
-      {intro && (
-        <p
-          className={`mt-4 max-w-2xl text-lg ${
-            onCarbon ? "text-on-carbon-muted" : "text-ink-muted"
-          }`}
-        >
-          {intro}
-        </p>
-      )}
+      <h2 className="headline mt-6 text-6xl md:text-8xl lg:text-[8.5rem]">{title}</h2>
+      {intro && <p className={`mt-5 max-w-2xl text-lg ${muted}`}>{intro}</p>}
     </Reveal>
+  );
+}
+
+/** Grey card with a folder tab ("● LABEL") on its top-right edge. */
+export function TabCard({
+  tab,
+  children,
+  className = "",
+  dark = false,
+}: {
+  tab: string;
+  children: ReactNode;
+  className?: string;
+  dark?: boolean;
+}) {
+  return (
+    <div className={`tab-card mt-8 ${dark ? "on-carbon" : ""} ${className}`}>
+      <span className="tab label">{tab}</span>
+      {children}
+    </div>
+  );
+}
+
+/** Label + hairline rule + content: one row inside a TabCard. */
+export function Field({ label, children, dark = false }: { label: string; children: ReactNode; dark?: boolean }) {
+  return (
+    <div className={`border-t pt-2.5 ${dark ? "border-on-carbon/30" : "border-ink/30"}`}>
+      <div className={`label !font-medium !tracking-[0.12em] ${dark ? "text-on-carbon-muted" : "text-ink-muted"}`}>{label}</div>
+      <div className="mt-2">{children}</div>
+    </div>
   );
 }

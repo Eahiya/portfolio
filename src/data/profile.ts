@@ -40,6 +40,8 @@ export type Project = {
   stack: string[];
   live?: string;
   repo?: string;
+  /** Screenshot in /public/images, e.g. "/images/telemetry.webp". Falls back to a generated poster. */
+  image?: string;
 };
 
 export const projects: Project[] = [
@@ -190,6 +192,12 @@ export const timeline = [
   },
 ];
 
+// Headline numbers for the stats card
+export const scorecard = [
+  { value: "8.15", label: "CGPA · B.E. CSE (AI & ML)" },
+  { value: "90.5%", label: "Higher secondary" },
+];
+
 export const podium = [
   {
     place: 1,
@@ -225,13 +233,13 @@ export const certifications = [
 
 // Page order = the lap. Each section is a corner on the racing line.
 export const nav = [
-  { id: "profile", label: "Profile", sector: "S1", turn: "T1" },
-  { id: "data-lab", label: "Data Lab", sector: "S1", turn: "T2" },
-  { id: "pit-wall", label: "Skills", sector: "S1", turn: "T3" },
-  { id: "garage", label: "Projects", sector: "S2", turn: "T4" },
-  { id: "hot-lap", label: "Drive", sector: "S2", turn: "T5" },
-  { id: "strategy", label: "Strategy", sector: "S2", turn: "T6" },
-  { id: "season", label: "Season", sector: "S3", turn: "T7" },
+  { id: "driver", label: "The driver", sector: "S1", turn: "T1" },
+  { id: "stats", label: "Stats & skills", sector: "S1", turn: "T2" },
+  { id: "projects", label: "Projects", sector: "S1", turn: "T3" },
+  { id: "certifications", label: "Certifications", sector: "S2", turn: "T4" },
+  { id: "hot-lap", label: "Hot lap", sector: "S2", turn: "T5" },
+  { id: "data-lab", label: "Data lab", sector: "S2", turn: "T6" },
+  { id: "strategy", label: "Strategy", sector: "S3", turn: "T7" },
   { id: "github", label: "GitHub", sector: "S3", turn: "T8" },
   { id: "contact", label: "Contact", sector: "S3", turn: "T9" },
 ];

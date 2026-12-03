@@ -115,8 +115,8 @@ export function StrategyLab() {
       <div className="mx-auto max-w-7xl px-4 md:px-8">
         <SectionHeader
           onCarbon
-          sector="S2"
-          index="06"
+          sector="S3"
+          index="07"
           kicker="Interactive"
           title="Beat the strategist."
           intro={`You're on the pit wall. ${RACE_LAPS} laps, ${PIT_LOSS}s pit loss, two compounds mandatory. Pick your tyres and pit windows, then see how close you get to the optimiser's plan.`}

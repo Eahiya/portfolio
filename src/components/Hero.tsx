@@ -1,140 +1,188 @@
 "use client";
 
-import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
-import { profile, stats } from "@/data/profile";
-import { useIntroDone } from "@/lib/hooks";
-import { CountUp, Magnetic } from "./fx";
-import { Helmet3D } from "./Helmet3D";
+import { motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { profile } from "@/data/profile";
+import { intro, useReducedMotion } from "@/lib/hooks";
+import { pitTo } from "./Extras";
+
+// Opening film: the first 53 seconds, muted and looping, played from YouTube.
+const VIDEO_ID = "EAqe1HDyFSA";
+const CLIP_END = 53;
+const WORDS = ["Driven", "by", "data"];
+
+type Cmd = "playVideo" | "pauseVideo" | "seekTo" | "mute" | "unMute";
 
 export function Hero() {
-  const go = useIntroDone();
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const tx = useSpring(useTransform(mx, [-1, 1], [-18, 18]), { stiffness: 80, damping: 16 });
+  const reduced = useReducedMotion();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const [src, setSrc] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const sendRef = useRef<((func: Cmd, args?: unknown[]) => void) | null>(null);
+
+  // No intro screen any more: the film is the first thing people see.
+  useEffect(() => intro.done(), []);
+
+  // Build the embed URL on the client (it needs our origin for the JS API).
+  useEffect(() => {
+    if (reduced) return;
+    const q = new URLSearchParams({
+      autoplay: "1",
+      mute: "1",
+      controls: "0",
+      start: "0",
+      end: String(CLIP_END),
+      playsinline: "1",
+      rel: "0",
+      iv_load_policy: "3",
+      disablekb: "1",
+      fs: "0",
+      enablejsapi: "1",
+      origin: window.location.origin,
+    });
+    const t = setTimeout(() => setSrc(`https://www.youtube-nocookie.com/embed/${VIDEO_ID}?${q}`), 0);
+    return () => clearTimeout(t);
+  }, [reduced]);
+
+  // Talk to the player over postMessage: loop at 53 s, pause off-screen.
+  useEffect(() => {
+    if (!src) return;
+    const send = (func: Cmd, args: unknown[] = []) =>
+      frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+    const restart = () => {
+      send("seekTo", [0, true]);
+      send("playVideo");
+    };
+
+    const onMsg = (e: MessageEvent) => {
+      if (!/youtube(-nocookie)?\.com$/.test(new URL(e.origin).hostname)) return;
+      let data: { event?: string; info?: { playerState?: number; currentTime?: number } | number };
+      try {
+        data = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+      } catch {
+        return;
+      }
+      const info = data.info;
+      const state = typeof info === "number" ? info : info?.playerState;
+      const time = typeof info === "object" ? info?.currentTime : undefined;
+      if (state === 1) setPlaying(true);
+      if (state === 0 || (time !== undefined && time >= CLIP_END - 0.25)) restart();
+    };
+    window.addEventListener("message", onMsg);
+
+    const el = frame.current;
+    const listen = () =>
+      el?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: VIDEO_ID, channel: "widget" }), "*");
+    el?.addEventListener("load", listen);
+
+    const io = new IntersectionObserver(([e]) => send(e.isIntersecting ? "playVideo" : "pauseVideo"), {
+      threshold: 0.05,
+    });
+    if (section.current) io.observe(section.current);
+
+    sendRef.current = send;
+
+    return () => {
+      window.removeEventListener("message", onMsg);
+      el?.removeEventListener("load", listen);
+      io.disconnect();
+    };
+  }, [src]);
+
+  const toggleSound = () => {
+    sendRef.current?.(muted ? "unMute" : "mute");
+    setMuted((m) => !m);
+  };
 
   return (
-    <section
-      id="top"
-      className="paper-grid relative overflow-hidden pt-28 pb-16 md:pt-32 md:pb-20"
-      onPointerMove={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        mx.set(((e.clientX - r.left) / r.width) * 2 - 1);
-        my.set(((e.clientY - r.top) / r.height) * 2 - 1);
-      }}
-    >
-      {/* giant background number */}
-      <motion.span
-        aria-hidden
-        style={{ x: tx }}
-        className="pointer-events-none absolute -right-10 top-10 select-none text-[34rem] font-black leading-none text-transparent md:text-[46rem]"
-      >
-        <span style={{ WebkitTextStroke: "2px var(--line)" }}>13</span>
-      </motion.span>
-
-      <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 md:px-8 lg:grid-cols-[1.15fr_1fr]">
-        <div>
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={go ? { opacity: 1 } : {}}
-            className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.25em] text-ink-muted"
-          >
-            <span className="h-2 w-2 animate-pulse rounded-full bg-rosso" />
-            On the grid · P1 for internships
-          </motion.p>
-
-          <h1 className="mt-6 overflow-hidden pb-2 text-[15vw] font-black uppercase leading-[0.85] tracking-tighter sm:text-8xl lg:text-[8.5rem]">
-            {"EAHIYA".split("").map((ch, i) => (
-              <motion.span
-                key={i}
-                className="inline-block"
-                initial={{ y: "110%", skewX: -12 }}
-                animate={go ? { y: "0%", skewX: 0 } : {}}
-                transition={{ duration: 0.7, delay: 0.05 * i, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {ch}
-              </motion.span>
-            ))}{" "}
-            <motion.span
-              className="text-stroke inline-block"
-              initial={{ x: -60, opacity: 0 }}
-              animate={go ? { x: 0, opacity: 1 } : {}}
-              transition={{ duration: 0.7, delay: 0.4 }}
-            >
-              A
-            </motion.span>
-            <motion.span
-              className="inline-block text-rosso"
-              initial={{ scale: 0 }}
-              animate={go ? { scale: 1 } : {}}
-              transition={{ type: "spring", delay: 0.6 }}
-            >
-              .
-            </motion.span>
-          </h1>
-
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={go ? { opacity: 1, y: 0 } : {}}
-            transition={{ duration: 0.6, delay: 0.5 }}
-          >
-            <p className="mt-6 font-mono text-sm uppercase tracking-[0.18em] text-ink">{profile.role}</p>
-            <p className="mt-4 max-w-xl text-xl leading-relaxed text-ink-muted md:text-2xl">{profile.tagline}</p>
-
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Magnetic>
-                <a
-                  href="#garage"
-                  className="inline-block rounded-md bg-rosso px-6 py-3.5 font-bold uppercase tracking-wide text-paper transition hover:bg-rosso-deep"
-                >
-                  Enter the garage →
-                </a>
-              </Magnetic>
-              <Magnetic>
-                <a
-                  href="#hot-lap"
-                  className="inline-block rounded-md border-2 border-carbon px-6 py-3 font-bold uppercase tracking-wide transition hover:bg-carbon hover:text-paper"
-                >
-                  Drive a hot lap ▸
-                </a>
-              </Magnetic>
-            </div>
-          </motion.div>
+    <section id="top" ref={section} className="relative h-[100svh] min-h-[560px] p-2 md:p-3">
+      <div className="video-cover carbon relative h-full overflow-hidden rounded-[18px]">
+        {/* Poster: shows until the film is playing, and stays if it can't load */}
+        <div aria-hidden className="absolute inset-0">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_30%,rgba(212,0,0,0.35),transparent_60%)]" />
+          <div className="absolute -left-[10%] bottom-[12%] h-[22%] w-[55%] -skew-x-[28deg] bg-rosso/90" />
+          <div className="absolute -left-[10%] bottom-[8%] h-[3%] w-[40%] -skew-x-[28deg] bg-paper/80" />
+          <span className="headline absolute -right-[4%] -top-[8%] text-[60vh] text-transparent [-webkit-text-stroke:2px_rgba(245,243,239,0.08)]">
+            13
+          </span>
         </div>
 
-        {/* Helmet */}
-        <motion.div
-          initial={{ opacity: 0, x: 120, rotate: 8 }}
-          animate={go ? { opacity: 1, x: 0, rotate: 0 } : {}}
-          transition={{ duration: 1, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mx-auto w-full max-w-lg"
-        >
-          <Helmet3D play={go} />
-          <div className="mt-2 flex items-center justify-between border-t-2 border-carbon pt-3 font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-            <span>Driver · Eahiya A</span>
-            <span className="text-rosso">#{profile.number}</span>
-            <span>Coimbatore, IN</span>
-          </div>
-        </motion.div>
-      </div>
+        {src && (
+          <iframe
+            ref={frame}
+            src={src}
+            title="Formula 1 opening film"
+            allow="autoplay; encrypted-media; picture-in-picture"
+            tabIndex={-1}
+            aria-hidden
+            className={`transition-opacity duration-1000 ${playing ? "opacity-100" : "opacity-0"}`}
+          />
+        )}
 
-      {/* Stat strip */}
-      <div className="relative mx-auto mt-14 max-w-7xl px-4 md:px-8">
-        <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-paper md:grid-cols-4">
-          {stats.map((s, i) => (
-            <div
-              key={s.label}
-              className={`p-5 md:p-6 ${i % 2 ? "border-l" : ""} ${i > 1 ? "border-t md:border-t-0" : ""} ${
-                i === 2 ? "md:border-l" : ""
-              } border-line`}
-            >
-              <dt className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink-muted">{s.label}</dt>
-              <dd className="mt-1 text-3xl font-black md:text-4xl">
-                <CountUp value={s.value} />
-                <span className="text-lg text-ink-faint">{s.unit}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
+        {/* legibility wash */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-black/10 to-black/55" />
+
+        {/* Headline */}
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center text-paper">
+          <h1 className="headline flex flex-wrap justify-center gap-x-[0.16em] text-[clamp(5.5rem,24vw,9rem)] md:text-[12.5vw] !font-semibold drop-shadow-[0_4px_30px_rgba(0,0,0,0.35)]">
+            <span className="sr-only">{profile.name} — </span>
+            {WORDS.map((w, i) => (
+              <span key={w} className="inline-block overflow-hidden pb-[0.04em]">
+                <motion.span
+                  className="inline-block"
+                  initial={{ y: "105%" }}
+                  animate={{ y: "0%" }}
+                  transition={{ duration: 0.9, delay: 0.15 + i * 0.12, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  {w}
+                </motion.span>
+              </span>
+            ))}
+          </h1>
+          <motion.p
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.7 }}
+            className="label mt-6 text-paper/85"
+          >
+            {profile.name} · #{profile.number} · {profile.role}
+          </motion.p>
+        </div>
+
+        {/* Scroll cue */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-8 flex flex-col items-center gap-3 text-paper md:bottom-10">
+          <span className="label">Scroll to explore</span>
+          <span className="scroll-cue block h-14 w-px bg-paper/80" />
+        </div>
+
+        {/* Sound toggle for the film */}
+        {src && playing && (
+          <button
+            onClick={toggleSound}
+            aria-pressed={!muted}
+            className="label absolute bottom-5 left-5 z-10 flex items-center gap-2 rounded-full border border-paper/40 bg-black/25 px-3.5 py-2 text-paper backdrop-blur transition hover:bg-black/50"
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${muted ? "bg-paper/50" : "animate-pulse bg-rosso"}`} />
+            {muted ? "Sound off" : "Sound on"}
+          </button>
+        )}
+
+        {/* Notched CTA in the bottom-right corner */}
+        <div className="notch-br absolute bottom-0 right-0 z-10 rounded-tl-[18px] bg-paper pl-2.5 pt-2.5">
+          <a
+            href="#driver"
+            onClick={(e) => {
+              e.preventDefault();
+              pitTo("driver");
+            }}
+            className="label flex items-center gap-3 rounded-[12px] bg-rosso px-5 py-3.5 text-paper transition hover:bg-rosso-deep"
+          >
+            <span aria-hidden className="text-base leading-none">+</span>
+            Meet the driver
+          </a>
+        </div>
       </div>
     </section>
   );
