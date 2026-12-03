@@ -6,116 +6,81 @@ import { profile } from "@/data/profile";
 import { film, useIntroDone, useReducedMotion } from "@/lib/hooks";
 import { pitTo } from "./Extras";
 
-// Opening film: the first 53 seconds, muted and looping, played from YouTube.
-const VIDEO_ID = "EAqe1HDyFSA";
-const CLIP_END = 53;
+// Opening film: a self-hosted, 53-second clip (muted, looping). The file is
+// not in git — see README "Opening film". Point NEXT_PUBLIC_HERO_VIDEO at any
+// URL to host it elsewhere; if it's missing, the designed poster stays.
+const VIDEO_SRC = process.env.NEXT_PUBLIC_HERO_VIDEO || "/media/hero.mp4";
 const WORDS = ["Driven", "by", "data"];
-
-type Cmd = "playVideo" | "pauseVideo" | "seekTo" | "mute" | "unMute";
 
 export function Hero() {
   const reduced = useReducedMotion();
-  const frame = useRef<HTMLIFrameElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
   const section = useRef<HTMLElement>(null);
-  const [src, setSrc] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const [failed, setFailed] = useState(false);
-  const sendRef = useRef<((func: Cmd, args?: unknown[]) => void) | null>(null);
-
   const go = useIntroDone(); // the preloader has lifted
-  // Build the embed URL on the client (it needs our origin for the JS API).
+
   useEffect(() => {
-    if (reduced) return;
-    const q = new URLSearchParams({
-      autoplay: "1",
-      mute: "1",
-      controls: "0",
-      start: "0",
-      end: String(CLIP_END),
-      playsinline: "1",
-      rel: "0",
-      iv_load_policy: "3",
-      disablekb: "1",
-      fs: "0",
-      enablejsapi: "1",
-      origin: window.location.origin,
-    });
-    const t = setTimeout(() => setSrc(`https://www.youtube-nocookie.com/embed/${VIDEO_ID}?${q}`), 0);
-    return () => clearTimeout(t);
-  }, [reduced]);
+    const v = video.current;
+    if (reduced) {
+      film.failed(); // nothing to wait for
+      return;
+    }
+    if (!v) return;
 
-  // Talk to the player over postMessage: loop at 53 s, pause off-screen.
-  useEffect(() => {
-    if (!src) return;
-    const send = (func: Cmd, args: unknown[] = []) =>
-      frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
-    const restart = () => {
-      send("seekTo", [0, true]);
-      send("playVideo");
+    const onPlaying = () => {
+      setPlaying(true);
+      film.playing();
     };
-
-    const onMsg = (e: MessageEvent) => {
-      if (!/youtube(-nocookie)?\.com$/.test(new URL(e.origin).hostname)) return;
-      let data: { event?: string; info?: { playerState?: number; currentTime?: number } | number | null };
-      try {
-        data = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
-      } catch {
-        return;
-      }
-      // e.g. 150/101: the owner blocks playback on other sites — keep the poster
-      if (data.event === "onError") {
-        setFailed(true);
-        film.failed();
-        return;
-      }
-      const info = data.info;
-      const state = typeof info === "number" ? info : info?.playerState;
-      const time = typeof info === "object" ? info?.currentTime : undefined;
-      if (state === 1) {
-        setPlaying(true);
-        film.playing();
-      }
-      if (state === 0 || (time !== undefined && time >= CLIP_END - 0.25)) restart();
+    const onError = () => {
+      setFailed(true);
+      film.failed();
     };
-    window.addEventListener("message", onMsg);
+    v.addEventListener("playing", onPlaying);
+    v.addEventListener("error", onError);
+    v.querySelector("source")?.addEventListener("error", onError);
+    if (v.error || v.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) onError();
+    else if (!v.paused && v.readyState > 2) onPlaying(); // autoplay beat hydration
+    v.play().catch(() => {}); // muted autoplay; the browser may still say no
 
-    const el = frame.current;
-    const listen = () =>
-      el?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: VIDEO_ID, channel: "widget" }), "*");
-    el?.addEventListener("load", listen);
-
-    const io = new IntersectionObserver(([e]) => send(e.isIntersecting ? "playVideo" : "pauseVideo"), {
-      threshold: 0.05,
-    });
+    // pause while off-screen
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) v.play().catch(() => {});
+        else v.pause();
+      },
+      { threshold: 0.05 }
+    );
     if (section.current) io.observe(section.current);
 
-    sendRef.current = send;
-
-    // "Enter with sound" on the preloader
+    // "Enter with sound" on the preloader (a click, so browsers allow audio)
     const onSound = () => {
-      send("unMute");
-      send("playVideo");
+      v.muted = false;
       setMuted(false);
+      v.play().catch(() => {});
     };
     window.addEventListener("film:sound", onSound);
 
     return () => {
-      window.removeEventListener("message", onMsg);
-      window.removeEventListener("film:sound", onSound);
-      el?.removeEventListener("load", listen);
+      v.removeEventListener("playing", onPlaying);
+      v.removeEventListener("error", onError);
       io.disconnect();
+      window.removeEventListener("film:sound", onSound);
     };
-  }, [src]);
+  }, [reduced]);
 
   const toggleSound = () => {
-    sendRef.current?.(muted ? "unMute" : "mute");
-    setMuted((m) => !m);
+    const v = video.current;
+    if (!v) return;
+    v.muted = !v.muted;
+    setMuted(v.muted);
+    if (!v.muted) v.play().catch(() => {});
   };
 
   return (
     <section id="top" ref={section} className="relative h-[100svh] min-h-[560px] p-2 md:p-3">
-      <div className="video-cover carbon relative h-full overflow-hidden rounded-[18px]">
+      <div className="carbon relative h-full overflow-hidden rounded-[18px]">
         {/* Poster: shows until the film is playing, and stays if it can't load */}
         <div aria-hidden className="absolute inset-0">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_30%,rgba(212,0,0,0.35),transparent_60%)]" />
@@ -126,16 +91,23 @@ export function Hero() {
           </span>
         </div>
 
-        {src && !failed && (
-          <iframe
-            ref={frame}
-            src={src}
-            title="Formula 1 opening film"
-            allow="autoplay; encrypted-media; picture-in-picture"
-            tabIndex={-1}
+        {!reduced && !failed && (
+          <video
+            ref={video}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            disablePictureInPicture
             aria-hidden
-            className={`transition-opacity duration-1000 ${playing ? "opacity-100" : "opacity-0"}`}
-          />
+            tabIndex={-1}
+            className={`absolute inset-0 h-full w-full scale-[1.02] object-cover transition-opacity duration-1000 ${
+              playing ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            <source src={VIDEO_SRC} type="video/mp4" />
+          </video>
         )}
 
         {/* legibility wash */}
@@ -175,7 +147,7 @@ export function Hero() {
         </div>
 
         {/* Sound toggle for the film */}
-        {src && playing && (
+        {playing && (
           <button
             onClick={toggleSound}
             aria-pressed={!muted}

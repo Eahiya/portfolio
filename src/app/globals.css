@@ -284,21 +284,6 @@ body {
   background: radial-gradient(circle at 0 0, transparent 17.5px, var(--paper) 18px);
 }
 
-/* Background video sized like object-fit: cover */
-.video-cover {
-  container-type: size;
-}
-.video-cover iframe {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: max(100cqw, 177.78cqh);
-  height: max(100cqh, 56.25cqw);
-  transform: translate(-50%, -50%) scale(1.18);
-  border: 0;
-  pointer-events: none;
-}
-
 @keyframes scroll-cue {
   0% { transform: scaleY(0); transform-origin: top; }
   45% { transform: scaleY(1); transform-origin: top; }
