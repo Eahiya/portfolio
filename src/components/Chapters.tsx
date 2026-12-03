@@ -4,7 +4,8 @@ import { motion, useScroll, useTransform } from "motion/react";
 import Image from "next/image";
 import { useMemo, useRef } from "react";
 import { certifications, otherAwards, projects, type Project } from "@/data/profile";
-import { Field, Reveal, SectionHeader, TabCard } from "./ui";
+import { pitTo } from "./Extras";
+import { Field, Reveal, RevealWords, SectionHeader, TabCard } from "./ui";
 
 /** Red livery slabs that sweep across as the section scrolls past. */
 function Slabs({ flip = false }: { flip?: boolean }) {
@@ -102,9 +103,16 @@ function Links({ p }: { p: Project }) {
 function Chapter({ p, i }: { p: Project; i: number }) {
   const flip = i % 2 === 1;
   return (
-    <article className="grid gap-y-8 md:grid-cols-12 md:gap-x-10">
+    <article className="relative isolate grid gap-y-8 md:grid-cols-12 md:gap-x-10">
       {/* Text column */}
-      <Reveal className={`md:col-span-4 ${flip ? "md:order-2" : ""}`}>
+      <Reveal className={`relative md:col-span-4 ${flip ? "md:order-2" : ""}`}>
+        {/* big faint chapter number, behind the title */}
+        <span
+          aria-hidden
+          className="headline pointer-events-none absolute -right-2 top-4 -z-10 select-none text-[12rem] leading-none text-ink/[0.06] md:text-[15rem]"
+        >
+          {String(i + 1).padStart(2, "0")}
+        </span>
         <div className="h-px w-full bg-ink/40" />
         <p className="label mt-4 flex items-center gap-4">
           <span className="h-[7px] w-[7px] rounded-full bg-rosso" />
@@ -112,7 +120,7 @@ function Chapter({ p, i }: { p: Project; i: number }) {
           <span className="text-ink-muted">{p.date}</span>
         </p>
         <h3 className="headline mt-6 text-5xl md:text-6xl">{p.name}</h3>
-        <p className="mt-5 text-xl leading-snug">{p.summary}</p>
+        <RevealWords className="mt-5 text-xl leading-snug" parts={[p.summary]} stagger={0.012} />
         {p.bullets.length > 0 && (
           <ul className="mt-5 space-y-2.5 text-[15px] leading-relaxed text-ink-muted">
             {p.bullets.map((b) => (
@@ -212,6 +220,58 @@ export function Certifications() {
           ))}
         </ul>
       </Reveal>
+    </section>
+  );
+}
+
+const PADDOCK = [
+  { id: "hot-lap", turn: "T5", title: "Hot lap", line: "Drive Circuito 13 in 3D against a ghost car." },
+  { id: "data-lab", turn: "T6", title: "Data lab", line: "A lap simulated from physics, with live telemetry charts." },
+  { id: "sculpture", turn: "3D", title: "The lap, sculpted", line: "The same lap as a 3D wall of speed you fly along." },
+  { id: "strategy", turn: "T7", title: "Strategy", line: "Pick a pit plan and try to beat the optimiser." },
+];
+
+/** Divider between the story and the interactive sections. */
+export function Paddock() {
+  return (
+    <section id="paddock" className="carbon relative overflow-hidden pb-24 pt-64 md:pb-32 md:pt-72">
+      <Slabs />
+      <div className="relative mx-auto max-w-7xl px-4 md:px-8">
+        <Reveal>
+          <div className="h-px w-full max-w-sm bg-on-carbon/40" />
+          <p className="label mt-4 flex items-center gap-4">
+            <span className="h-[7px] w-[7px] rounded-full bg-rosso" />
+            The paddock
+          </p>
+          <h2 className="headline mt-6 text-[clamp(4.5rem,13vw,12rem)]">
+            Now take <span className="text-rosso">the wheel.</span>
+          </h2>
+          <p className="mt-6 max-w-xl text-lg text-on-carbon-muted">
+            You&apos;ve read the story. Everything below runs live in your browser: the same physics, data and models I
+            build with, for you to drive, simulate and outsmart.
+          </p>
+        </Reveal>
+        <div className="mt-14 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
+          {PADDOCK.map((c, i) => (
+            <Reveal key={c.id} delay={i * 0.06}>
+              <a
+                href={`#${c.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  pitTo(c.id);
+                }}
+                className="group block"
+              >
+                <TabCard tab={c.turn} dark className="h-[calc(100%-2rem)] p-4 pb-5 transition group-hover:-translate-y-1">
+                  <p className="headline text-4xl transition group-hover:text-rosso">{c.title}</p>
+                  <p className="mt-3 text-sm text-on-carbon-muted">{c.line}</p>
+                  <p className="label mt-6 text-paper">Go →</p>
+                </TabCard>
+              </a>
+            </Reveal>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }

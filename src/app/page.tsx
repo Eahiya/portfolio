@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Certifications, Manifesto, Projects } from "@/components/Chapters";
+import { Certifications, Manifesto, Paddock, Projects } from "@/components/Chapters";
 import { Contact } from "@/components/Contact";
 import { Dashboard } from "@/components/Dashboard";
 import { DataLab } from "@/components/DataLab";
@@ -11,6 +11,7 @@ import { Footer } from "@/components/Footer";
 import { GithubStats } from "@/components/GithubStats";
 import { Hero } from "@/components/Hero";
 import { Nav } from "@/components/Nav";
+import { Preloader } from "@/components/Preloader";
 import { RaceLine } from "@/components/RaceLine";
 import { Sculpture } from "@/components/Sculpture";
 import { StrategyLab } from "@/components/StrategyLab";
@@ -18,6 +19,7 @@ import { StrategyLab } from "@/components/StrategyLab";
 export default function Home() {
   return (
     <>
+      <Preloader />
       <Nav />
       <RaceLine />
       <main className="flex-1">
@@ -30,6 +32,7 @@ export default function Home() {
         <Certifications />
 
         {/* The paddock: the interactive pieces */}
+        <Paddock />
         <DriveGame />
         <DataLab />
         <Sculpture />

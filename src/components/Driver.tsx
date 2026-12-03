@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { certifications, podium, profile, projects, scorecard, skillGroups, timeline } from "@/data/profile";
 import { CountUp } from "./fx";
 import { Helmet3D } from "./Helmet3D";
-import { Field, Reveal, TabCard } from "./ui";
+import { Field, Reveal, RevealWords, TabCard } from "./ui";
 
 /** Section 2: who I am, with the portrait. */
 export function Driver() {
@@ -21,13 +21,16 @@ export function Driver() {
           </p>
         </Reveal>
 
-        <Reveal delay={0.05} className="md:col-span-8">
-          <p className="text-[clamp(1.6rem,3.2vw,2.6rem)] leading-[1.15] tracking-tight">
-            Curiosity. Precision. Hard work. An <strong className="font-bold">AI &amp; ML engineering student</strong> who
-            builds things end to end: from cleaning messy data, to training the model, to shipping the API and the
-            interface people actually use.
-          </p>
-        </Reveal>
+        <div className="md:col-span-8">
+          <RevealWords
+            className="text-[clamp(1.6rem,3.2vw,2.6rem)] leading-[1.15] tracking-tight"
+            parts={[
+              "Curiosity. Precision. Hard work. An",
+              { b: "AI & ML engineering student" },
+              "who builds things end to end: from cleaning messy data, to training the model, to shipping the API and the interface people actually use.",
+            ]}
+          />
+        </div>
 
         <Reveal delay={0.1} className="md:col-span-5 md:col-start-5">
           <TabCard tab={`#${profile.number} · Coimbatore, IN`} className="!rounded-[18px] !rounded-tr-none p-3">

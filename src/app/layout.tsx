@@ -33,8 +33,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-theme="light" className={`${display.variable} ${headline.variable} ${mono.variable} h-full antialiased`}>
+    <html lang="en" data-theme="light" suppressHydrationWarning className={`${display.variable} ${headline.variable} ${mono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
+        {/* Mark returning visitors before first paint so the preloader never flashes */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(sessionStorage.getItem("eahiya-intro-seen"))document.documentElement.dataset.intro="seen"}catch(e){}`,
+          }}
+        />
         <div className="page-grid" aria-hidden />
         {children}
       </body>

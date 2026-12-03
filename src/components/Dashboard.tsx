@@ -21,6 +21,12 @@ export function Dashboard() {
   const inLap = useSectionInView("hot-lap");
   const in3d = useSectionInView("sculpture", 0.05);
   const onHero = useSectionInView("top", 0.3);
+  // Full dashboard in the data sections; a small chip everywhere else (expands on hover).
+  const inDataLab = useSectionInView("data-lab", 0.15);
+  const inStrategy = useSectionInView("strategy", 0.15);
+  const inData = inDataLab || inStrategy;
+  const [hover, setHover] = useState(false);
+  const full = inData || hover;
   const inGame = inLap || in3d || onHero;
   const soundOn = useSoundEnabled();
   const [open, setOpen] = useState(true);
@@ -114,6 +120,10 @@ export function Dashboard() {
       <div ref={linesRef} className="speed-lines pointer-events-none fixed inset-0 z-30 opacity-0" aria-hidden />
 
       <div
+        onPointerEnter={() => setHover(true)}
+        onPointerLeave={() => setHover(false)}
+        onFocus={() => setHover(true)}
+        onBlur={() => setHover(false)}
         className={`fixed bottom-4 right-4 z-40 hidden transition-all duration-500 md:block ${
           introDone && !inGame ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-8 opacity-0"
         }`}
@@ -129,17 +139,19 @@ export function Dashboard() {
               />
             ))}
           </div>
-          <div className="flex items-stretch gap-3 px-3 py-2.5">
-            <div className="w-[74px]">
+          <div className={`flex items-stretch gap-3 ${full ? "px-3 py-2.5" : "px-2.5 py-1.5"}`}>
+            <div className={full ? "w-[74px]" : "flex w-[96px] items-baseline gap-1.5"}>
               <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-on-carbon-muted">km/h</div>
-              <div className="font-mono text-3xl font-bold leading-none text-paper tabular">{String(speed).padStart(3, "0")}</div>
-              <div className="mt-1 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.15em]">
+              <div className={`font-mono font-bold leading-none text-paper tabular ${full ? "text-3xl" : "order-first text-lg"}`}>
+                {String(speed).padStart(3, "0")}
+              </div>
+              <div className={`mt-1 items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.15em] ${full ? "flex" : "hidden"}`}>
                 <span className="text-on-carbon-muted">Gear</span>
                 <span className="text-base font-bold leading-none text-paper">{gearFor(view.speed) || "N"}</span>
                 {drs && <span className="rounded-sm bg-green px-1 text-[9px] font-bold text-carbon">DRS</span>}
               </div>
             </div>
-            {open && (
+            {open && full && (
               <svg width={map.W * 0.75} height={map.H * 0.75} viewBox={`0 0 ${map.W} ${map.H}`} className="hidden sm:block" aria-hidden>
                 <path d={map.d} fill="none" stroke="var(--carbon-3)" strokeWidth={5} strokeLinejoin="round" />
                 <path d={map.d} fill="none" stroke="var(--on-carbon-muted)" strokeWidth={1.2} strokeLinejoin="round" />
@@ -147,7 +159,11 @@ export function Dashboard() {
               </svg>
             )}
           </div>
-          <div className="flex items-center justify-between gap-3 border-t border-line-carbon px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.18em]">
+          <div
+            className={`items-center justify-between gap-3 border-t border-line-carbon px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.18em] ${
+              full ? "flex" : "hidden"
+            }`}
+          >
             <span className="text-rosso">{view.turn}</span>
             <span className="truncate text-on-carbon-muted">{view.label}</span>
             <span className="flex gap-2">

@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { profile } from "@/data/profile";
-import { intro, useReducedMotion } from "@/lib/hooks";
+import { film, useIntroDone, useReducedMotion } from "@/lib/hooks";
 import { pitTo } from "./Extras";
 
 // Opening film: the first 53 seconds, muted and looping, played from YouTube.
@@ -22,9 +22,7 @@ export function Hero() {
   const [muted, setMuted] = useState(true);
   const sendRef = useRef<((func: Cmd, args?: unknown[]) => void) | null>(null);
 
-  // No intro screen any more: the film is the first thing people see.
-  useEffect(() => intro.done(), []);
-
+  const go = useIntroDone(); // the preloader has lifted
   // Build the embed URL on the client (it needs our origin for the JS API).
   useEffect(() => {
     if (reduced) return;
@@ -67,7 +65,10 @@ export function Hero() {
       const info = data.info;
       const state = typeof info === "number" ? info : info?.playerState;
       const time = typeof info === "object" ? info?.currentTime : undefined;
-      if (state === 1) setPlaying(true);
+      if (state === 1) {
+        setPlaying(true);
+        film.playing();
+      }
       if (state === 0 || (time !== undefined && time >= CLIP_END - 0.25)) restart();
     };
     window.addEventListener("message", onMsg);
@@ -84,8 +85,17 @@ export function Hero() {
 
     sendRef.current = send;
 
+    // "Enter with sound" on the preloader
+    const onSound = () => {
+      send("unMute");
+      send("playVideo");
+      setMuted(false);
+    };
+    window.addEventListener("film:sound", onSound);
+
     return () => {
       window.removeEventListener("message", onMsg);
+      window.removeEventListener("film:sound", onSound);
       el?.removeEventListener("load", listen);
       io.disconnect();
     };
@@ -133,7 +143,7 @@ export function Hero() {
                 <motion.span
                   className="inline-block"
                   initial={{ y: "105%" }}
-                  animate={{ y: "0%" }}
+                  animate={go ? { y: "0%" } : {}}
                   transition={{ duration: 0.9, delay: 0.15 + i * 0.12, ease: [0.22, 1, 0.36, 1] }}
                 >
                   {w}
@@ -143,7 +153,7 @@ export function Hero() {
           </h1>
           <motion.p
             initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={go ? { opacity: 1, y: 0 } : {}}
             transition={{ delay: 0.7 }}
             className="label mt-6 text-paper/85"
           >
