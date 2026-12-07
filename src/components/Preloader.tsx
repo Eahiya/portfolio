@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { profile } from "@/data/profile";
 import { film, intro } from "@/lib/hooks";
+import { IntroWipe } from "./Wipe";
 import { sound } from "@/lib/sound";
 
 type Phase = "load" | "lights" | "ready" | "exit" | "gone";
@@ -15,8 +16,8 @@ const STATUS = ["Warming the tyres", "Loading the film", "Checking telemetry", "
 
 /**
  * Loader shown on every page load. The counter follows real loading (page, fonts,
- * and the opening film actually playing), then five start lights go out and a
- * red slab sweeps the screen away to reveal the film already running.
+ * and the opening film actually playing), then five start lights go out and the
+ * screen breaks into a staircase of bands that step away over the film already running.
  */
 export function Preloader() {
   const [phase, setPhase] = useState<Phase>("load");
@@ -98,23 +99,20 @@ export function Preloader() {
       sound.setEnabled(true);
       film.wantSound();
     }
+    setCovered(true);
+    document.documentElement.style.overflow = "";
     setPhase("exit");
   }, []);
 
-  // Sweep: the slab covers the screen, the loader drops out behind it, the slab leaves.
+  // Reveal: the loader turns into a staircase of paper bands (same colour, so the swap
+  // is invisible), which then step off to the left over the film. The headline starts
+  // rising while the last bands are still leaving.
   useEffect(() => {
     if (phase !== "exit") return;
-    const a = setTimeout(() => {
-      setCovered(true);
-      intro.done();
-      document.documentElement.style.overflow = "";
-    }, 480);
-    const b = setTimeout(() => setPhase("gone"), 1000);
-    return () => {
-      clearTimeout(a);
-      clearTimeout(b);
-    };
+    const a = setTimeout(() => intro.done(), 420);
+    return () => clearTimeout(a);
   }, [phase]);
+  const finish = useCallback(() => setPhase("gone"), []);
 
   if (phase === "gone") return null;
   const n = Math.floor(shown);
@@ -205,18 +203,7 @@ export function Preloader() {
         </div>
       )}
 
-      {phase === "exit" && (
-        <motion.div
-          aria-hidden
-          initial={{ x: "-110%" }}
-          animate={{ x: "110%" }}
-          transition={{ duration: 0.95, ease: [0.76, 0, 0.24, 1] }}
-          style={{ skewX: -18 }}
-          className="absolute -inset-y-10 -left-1/2 w-[200%] bg-rosso"
-        >
-          <div className="absolute inset-y-0 right-[6%] w-6 bg-paper" />
-        </motion.div>
-      )}
+      {phase === "exit" && <IntroWipe tone="paper" onDone={finish} />}
     </div>
   );
 }

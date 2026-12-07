@@ -31,7 +31,9 @@ function Slabs({ flip = false, progress }: { flip?: boolean; progress?: MotionVa
 
 // Share of the pinned scroll spent holding still at each end, so the first
 // word can be read before it moves and the last one before the page moves on.
+// The opening hold is longer: the chapter wipe is still leaving during its start.
 const HOLD = 0.12;
+const HOLD_IN = 0.2;
 
 /**
  * One sentence, read left to right: the section pins to the screen and the
@@ -52,7 +54,7 @@ export function Manifesto() {
       const d = Math.max(0, el.scrollWidth - window.innerWidth);
       dist.set(d);
       // Roughly one pixel of scroll per pixel of travel, plus the two holds.
-      setHeight(window.innerHeight + d / (1 - 2 * HOLD));
+      setHeight(window.innerHeight + d / (1 - HOLD - HOLD_IN));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -67,7 +69,7 @@ export function Manifesto() {
 
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const x = useTransform([scrollYProgress, dist], ([p, d]: number[]) => {
-    const t = Math.min(1, Math.max(0, (p - HOLD) / (1 - 2 * HOLD)));
+    const t = Math.min(1, Math.max(0, (p - HOLD_IN) / (1 - HOLD - HOLD_IN)));
     return -t * d;
   });
 

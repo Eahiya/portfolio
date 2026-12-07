@@ -11,6 +11,7 @@ import { pitTo } from "./Extras";
 // at any URL to host it elsewhere; if it's missing, the designed poster stays.
 const VIDEO_SRC = process.env.NEXT_PUBLIC_HERO_VIDEO || "/media/hero.mp4";
 const WORDS = ["Driven", "by", "data"];
+const LETTERS = WORDS.join("").length;
 
 export function Hero() {
   const reduced = useReducedMotion();
@@ -117,23 +118,33 @@ export function Hero() {
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center text-paper">
           <h1 className="headline flex flex-wrap justify-center gap-x-[0.16em] text-[clamp(4rem,19vw,7rem)] md:text-[8.5vw] !font-semibold drop-shadow-[0_4px_30px_rgba(0,0,0,0.35)]">
             <span className="sr-only">{profile.name} — </span>
-            {WORDS.map((w, i) => (
-              <span key={w} className="inline-block overflow-hidden pb-[0.04em]">
-                <motion.span
-                  className="inline-block"
-                  initial={{ y: "105%" }}
-                  animate={go ? { y: "0%" } : {}}
-                  transition={{ duration: 0.9, delay: 0.15 + i * 0.12, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  {w}
-                </motion.span>
+            <span className="sr-only">{WORDS.join(" ")}</span>
+            {WORDS.map((w, wi) => (
+              <span key={w} aria-hidden className="inline-flex">
+                {[...w].map((ch, ci) => {
+                  // each letter rises out of its own mask, slightly out of order
+                  const i = WORDS.slice(0, wi).join("").length + ci;
+                  const order = (i * 7) % LETTERS;
+                  return (
+                    <span key={ci} className="inline-block overflow-hidden pb-[0.04em]">
+                      <motion.span
+                        className="inline-block"
+                        initial={{ y: "110%" }}
+                        animate={go ? { y: "0%" } : {}}
+                        transition={{ duration: 0.75, delay: 0.3 + i * 0.035 + (order / LETTERS) * 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      >
+                        {ch}
+                      </motion.span>
+                    </span>
+                  );
+                })}
               </span>
             ))}
           </h1>
           <motion.p
             initial={{ opacity: 0, y: 10 }}
             animate={go ? { opacity: 1, y: 0 } : {}}
-            transition={{ delay: 0.7 }}
+            transition={{ delay: 1.15, duration: 0.6 }}
             className="mt-6 font-mono text-sm font-semibold uppercase tracking-[0.18em] text-paper drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] md:mt-8 md:text-xl"
           >
             {profile.name} · #{profile.number} · {profile.role}
@@ -141,10 +152,15 @@ export function Hero() {
         </div>
 
         {/* Scroll cue */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-8 flex flex-col items-center gap-3 text-paper md:bottom-10">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={go ? { opacity: 1 } : {}}
+          transition={{ delay: 1.5, duration: 0.8 }}
+          className="pointer-events-none absolute inset-x-0 bottom-8 flex flex-col items-center gap-3 text-paper md:bottom-10"
+        >
           <span className="label">Scroll to explore</span>
           <span className="scroll-cue block h-14 w-px bg-paper/80" />
-        </div>
+        </motion.div>
 
         {/* Sound toggle for the film */}
         {playing && (
