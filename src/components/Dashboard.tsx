@@ -11,8 +11,8 @@ const ledColor = (i: number) => (i < 5 ? "var(--sector-green)" : i < 10 ? "var(-
 const gearFor = (k: number) => (k < 8 ? 0 : k < 95 ? 1 : k < 135 ? 2 : k < 170 ? 3 : k < 205 ? 4 : k < 240 ? 5 : k < 275 ? 6 : k < 305 ? 7 : 8);
 
 /**
- * Fixed dashboard: scrolling is driving. Scroll speed → km/h, gear, rev lights,
- * engine note and speed lines. Outside the data sections it only shows while you're
+ * Fixed dashboard: scrolling is driving. Scroll speed → km/h, gear, rev lights
+ * and engine note. Outside the data sections it only shows while you're
  * scrolling (and a moment after), so it doesn't sit over what you're reading. The minimap places the car at the corner that
  * matches the section you're reading.
  */
@@ -34,7 +34,6 @@ export function Dashboard() {
   const [drs, setDrs] = useState(false);
   const speedRef = useRef(0);
   const [view, setView] = useState({ speed: 0, turn: "GRID", label: "Start", dist: 0, awake: false });
-  const linesRef = useRef<HTMLDivElement>(null);
 
   // minimap geometry
   const map = useMemo(() => {
@@ -80,7 +79,6 @@ export function Dashboard() {
       if (sp > 25) lastMove = t;
       const awake = t - lastMove < 1200;
 
-      if (linesRef.current) linesRef.current.style.opacity = String(Math.max(0, Math.min(0.9, (sp - 110) / 200)));
 
       if (frame++ % 3 === 0) {
         // which section is at the viewport middle → corner on the minimap
@@ -122,9 +120,6 @@ export function Dashboard() {
 
   return (
     <>
-      {/* speed lines */}
-      <div ref={linesRef} className="speed-lines pointer-events-none fixed inset-0 z-30 opacity-0" aria-hidden />
-
       <div
         onPointerEnter={() => setHover(true)}
         onPointerLeave={() => setHover(false)}
