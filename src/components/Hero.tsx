@@ -185,7 +185,7 @@ export function Hero() {
             className="label flex items-center gap-3 rounded-[12px] bg-rosso px-5 py-3.5 text-paper transition hover:bg-rosso-deep"
           >
             <span aria-hidden className="text-base leading-none">+</span>
-            Meet the driver
+            Meet the engineer
           </a>
         </div>
       </div>
