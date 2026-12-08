@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { certifications, podium, profile, projects, scorecard, skillGroups, timeline } from "@/data/profile";
 import { CountUp } from "./fx";
 import { Helmet3D } from "./Helmet3D";
-import { Field, Reveal, RevealWords, TabCard } from "./ui";
+import { Drift, Field, Reveal, RevealWords, TabCard } from "./ui";
 
 /** Section 2: who I am, with the portrait. */
 export function Driver() {
@@ -72,119 +72,131 @@ export function Stats() {
   const helmetIn = useInView(helmetRef, { once: true, margin: "-20%" });
 
   return (
-    <section id="stats" className="mx-auto max-w-7xl px-4 py-16 md:px-8 md:py-24">
-      {/* Row 1: three staggered cards */}
-      <div className="grid items-start gap-6 md:grid-cols-3 md:gap-8">
-        <Reveal className="md:mt-16">
-          <TabCard tab="General info" className="space-y-6 p-4 pb-8">
-            <Field label="Studying">
-              <p className="headline text-4xl">B.E. CSE (AI &amp; ML)</p>
-              <p className="mt-1 text-sm text-ink-muted">Sri Krishna College of Technology</p>
-            </Field>
-            <Field label="Base">
-              <p className="headline text-4xl">Coimbatore, India</p>
-            </Field>
-            <Field label="Languages">
-              <p className="headline text-3xl">{profile.languages.join(" · ")}</p>
-            </Field>
-            <Field label="Seeking">
-              <p className="text-lg font-semibold leading-snug">{profile.seeking}</p>
-            </Field>
-          </TabCard>
-        </Reveal>
-
-        <Reveal delay={0.08} className="md:mt-32">
-          <TabCard tab="Stats" className="space-y-6 p-4 pb-8">
-            {[
-              ...scorecard,
-              { value: String(projects.length), label: "Projects shipped" },
-              { value: String(certifications.length), label: "Certifications" },
-            ].map((s) => (
-              <Field key={s.label} label={s.label}>
-                <p className="headline text-7xl tabular">
-                  <CountUp value={s.value} />
-                </p>
+    <section id="stats" className="mx-auto max-w-7xl px-4 py-16 md:px-8 md:py-36">
+      {/* Row 1: three staggered cards, each column drifting at its own speed */}
+      <div className="grid items-start gap-6 md:grid-cols-3 md:gap-x-10 lg:gap-x-14">
+        <Drift amount={40} className="md:mt-16">
+          <Reveal>
+            <TabCard tab="General info" className="space-y-6 p-4 pb-8">
+              <Field label="Studying">
+                <p className="headline text-4xl">B.E. CSE (AI &amp; ML)</p>
+                <p className="mt-1 text-sm text-ink-muted">Sri Krishna College of Technology</p>
               </Field>
-            ))}
-          </TabCard>
-        </Reveal>
+              <Field label="Base">
+                <p className="headline text-4xl">Coimbatore, India</p>
+              </Field>
+              <Field label="Languages">
+                <p className="headline text-3xl">{profile.languages.join(" · ")}</p>
+              </Field>
+              <Field label="Seeking">
+                <p className="text-lg font-semibold leading-snug">{profile.seeking}</p>
+              </Field>
+            </TabCard>
+          </Reveal>
+        </Drift>
 
-        <Reveal delay={0.16}>
-          <TabCard tab="Racing info" className="space-y-6 p-4 pb-6">
-            <Field label="Results">
-              <ul className="space-y-3">
-                {podium.map((p) => (
-                  <li key={p.title} className="flex gap-3">
-                    <span
-                      className={`headline grid h-8 w-8 shrink-0 place-items-center rounded-md text-xl ${
-                        p.place === 1 ? "bg-rosso text-paper" : "bg-carbon text-paper"
-                      }`}
-                    >
-                      P{p.place}
-                    </span>
-                    <span className="leading-tight">
-                      <span className="block font-bold">{p.title}</span>
-                      <span className="text-sm text-ink-muted">{p.detail}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Field>
-            <Field label="Number">
-              <div ref={helmetRef} className="relative">
-                <Helmet3D play={helmetIn} />
-                <span className="headline pointer-events-none absolute -bottom-2 left-0 text-7xl text-rosso">
-                  {profile.number}
-                </span>
-              </div>
-            </Field>
-          </TabCard>
-        </Reveal>
+        <Drift amount={110} className="md:mt-32">
+          <Reveal delay={0.08}>
+            <TabCard tab="Stats" className="space-y-6 p-4 pb-8">
+              {[
+                ...scorecard,
+                { value: String(projects.length), label: "Projects shipped" },
+                {
+                  value: String(certifications.length),
+                  label: "Certifications",
+                },
+              ].map((s) => (
+                <Field key={s.label} label={s.label}>
+                  <p className="headline text-7xl tabular">
+                    <CountUp value={s.value} />
+                  </p>
+                </Field>
+              ))}
+            </TabCard>
+          </Reveal>
+        </Drift>
+
+        <Drift amount={-30}>
+          <Reveal delay={0.16}>
+            <TabCard tab="Racing info" className="space-y-6 p-4 pb-6">
+              <Field label="Results">
+                <ul className="space-y-3">
+                  {podium.map((p) => (
+                    <li key={p.title} className="flex gap-3">
+                      <span
+                        className={`headline grid h-8 w-8 shrink-0 place-items-center rounded-md text-xl ${
+                          p.place === 1 ? "bg-rosso text-paper" : "bg-carbon text-paper"
+                        }`}
+                      >
+                        P{p.place}
+                      </span>
+                      <span className="leading-tight">
+                        <span className="block font-bold">{p.title}</span>
+                        <span className="text-sm text-ink-muted">{p.detail}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </Field>
+              <Field label="Number">
+                <div ref={helmetRef} className="relative">
+                  <Helmet3D play={helmetIn} />
+                  <span className="headline pointer-events-none absolute -bottom-2 left-0 text-7xl text-rosso">
+                    {profile.number}
+                  </span>
+                </div>
+              </Field>
+            </TabCard>
+          </Reveal>
+        </Drift>
       </div>
 
       {/* Row 2: skills + education */}
-      <div className="mt-6 grid items-start gap-6 md:mt-10 md:gap-8 lg:grid-cols-3">
-        <Reveal className="lg:col-span-2">
-          <TabCard tab="Skills" className="p-4 pb-6 md:p-6">
-            <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-3">
-              {skillGroups.map((g, gi) => (
-                <Field key={g.channel} label={`${g.channel} · ${g.name}`}>
-                  <ul className="flex flex-wrap gap-1.5">
-                    {g.skills.map((s, si) => (
-                      <motion.li
-                        key={s.name}
-                        initial={{ opacity: 0, y: 6 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ delay: gi * 0.05 + si * 0.04 }}
-                        className="rounded-md bg-paper px-2.5 py-1 text-sm font-semibold"
-                      >
-                        {s.name}
-                      </motion.li>
-                    ))}
-                  </ul>
+      <div className="mt-6 grid items-start gap-6 md:mt-28 md:gap-10 lg:grid-cols-3 lg:gap-14">
+        <Drift amount={30} className="lg:col-span-2">
+          <Reveal>
+            <TabCard tab="Skills" className="p-4 pb-6 md:p-6">
+              <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-3">
+                {skillGroups.map((g, gi) => (
+                  <Field key={g.channel} label={`${g.channel} · ${g.name}`}>
+                    <ul className="flex flex-wrap gap-1.5">
+                      {g.skills.map((s, si) => (
+                        <motion.li
+                          key={s.name}
+                          initial={{ opacity: 0, y: 6 }}
+                          whileInView={{ opacity: 1, y: 0 }}
+                          viewport={{ once: true }}
+                          transition={{ delay: gi * 0.05 + si * 0.04 }}
+                          className="rounded-md bg-paper px-2.5 py-1 text-sm font-semibold"
+                        >
+                          {s.name}
+                        </motion.li>
+                      ))}
+                    </ul>
+                  </Field>
+                ))}
+              </div>
+            </TabCard>
+          </Reveal>
+        </Drift>
+
+        <Drift amount={90}>
+          <Reveal delay={0.08}>
+            <TabCard tab="Education" className="space-y-6 p-4 pb-6">
+              {timeline.map((t) => (
+                <Field key={t.title} label={t.date}>
+                  <p className="headline text-3xl">{t.title}</p>
+                  <p className="mt-1 text-sm text-ink-muted">{t.org}</p>
+                  <p className="headline mt-3 text-5xl text-rosso">{t.detail.split(" · ")[0]}</p>
+                  {t.detail.includes(" · ") && (
+                    <p className="label mt-1 text-ink-muted">{t.detail.split(" · ").slice(1).join(" · ")}</p>
+                  )}
                 </Field>
               ))}
-            </div>
-          </TabCard>
-        </Reveal>
-
-        <Reveal delay={0.08}>
-          <TabCard tab="Education" className="space-y-6 p-4 pb-6">
-            {timeline.map((t) => (
-              <Field key={t.title} label={t.date}>
-                <p className="headline text-3xl">{t.title}</p>
-                <p className="mt-1 text-sm text-ink-muted">{t.org}</p>
-                <p className="headline mt-3 text-5xl text-rosso">{t.detail.split(" · ")[0]}</p>
-                {t.detail.includes(" · ") && (
-                  <p className="label mt-1 text-ink-muted">{t.detail.split(" · ").slice(1).join(" · ")}</p>
-                )}
-              </Field>
-            ))}
-          </TabCard>
-        </Reveal>
+            </TabCard>
+          </Reveal>
+        </Drift>
       </div>
-
     </section>
   );
 }

@@ -12,7 +12,8 @@ const gearFor = (k: number) => (k < 8 ? 0 : k < 95 ? 1 : k < 135 ? 2 : k < 170 ?
 
 /**
  * Fixed dashboard: scrolling is driving. Scroll speed → km/h, gear, rev lights,
- * engine note and speed lines. The minimap places the car at the corner that
+ * engine note and speed lines. Outside the data sections it only shows while you're
+ * scrolling (and a moment after), so it doesn't sit over what you're reading. The minimap places the car at the corner that
  * matches the section you're reading.
  */
 export function Dashboard() {
@@ -32,7 +33,7 @@ export function Dashboard() {
   const [open, setOpen] = useState(true);
   const [drs, setDrs] = useState(false);
   const speedRef = useRef(0);
-  const [view, setView] = useState({ speed: 0, turn: "GRID", label: "Start", dist: 0 });
+  const [view, setView] = useState({ speed: 0, turn: "GRID", label: "Start", dist: 0, awake: false });
   const linesRef = useRef<HTMLDivElement>(null);
 
   // minimap geometry
@@ -60,6 +61,7 @@ export function Dashboard() {
     let vSmooth = 0; // scroll speed, smoothed: wheels and trackpads report in jerky steps
     let raf = 0;
     let frame = 0;
+    let lastMove = -1e9; // when the car last moved: the gauge stays up a moment after you stop
     const corners = [...lap.corners].sort((a, b) => a.d - b.d);
 
     const loop = (t: number) => {
@@ -75,6 +77,8 @@ export function Dashboard() {
       speedRef.current += (target - speedRef.current) * k;
       if (speedRef.current < 0.5) speedRef.current = 0;
       const sp = speedRef.current;
+      if (sp > 25) lastMove = t;
+      const awake = t - lastMove < 1200;
 
       if (linesRef.current) linesRef.current.style.opacity = String(Math.max(0, Math.min(0.9, (sp - 110) / 200)));
 
@@ -98,7 +102,9 @@ export function Dashboard() {
         const f = b.y > a.y ? (mid - a.y) / (b.y - a.y) : 0;
         const dist = a.d + (b.d - a.d) * Math.min(1, Math.max(0, f));
         setView((p) =>
-          Math.abs(p.speed - sp) < 0.5 && Math.abs(p.dist - dist) < 1 && p.turn === a.turn ? p : { speed: sp, turn: a.turn, label: a.label, dist }
+          Math.abs(p.speed - sp) < 0.5 && Math.abs(p.dist - dist) < 1 && p.turn === a.turn && p.awake === awake
+            ? p
+            : { speed: sp, turn: a.turn, label: a.label, dist, awake }
         );
       }
       raf = requestAnimationFrame(loop);
@@ -125,7 +131,7 @@ export function Dashboard() {
         onFocus={() => setHover(true)}
         onBlur={() => setHover(false)}
         className={`fixed bottom-4 right-4 z-40 hidden transition-all duration-500 md:block ${
-          introDone && !inGame ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-8 opacity-0"
+          introDone && !inGame && (view.awake || full) ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-8 opacity-0"
         }`}
       >
         <div className="carbon overflow-hidden rounded-xl border border-line-carbon shadow-2xl">

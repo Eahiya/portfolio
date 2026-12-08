@@ -1,7 +1,7 @@
 "use client";
 
-import { motion } from "motion/react";
-import type { ReactNode } from "react";
+import { motion, useScroll, useTransform } from "motion/react";
+import { useRef, useSyncExternalStore, type ReactNode } from "react";
 
 export function Reveal({
   children,
@@ -20,6 +20,30 @@ export function Reveal({
       viewport={{ once: true, margin: "-80px" }}
       transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
     >
+      {children}
+    </motion.div>
+  );
+}
+
+const DRIFT_QUERY = "(min-width: 768px) and (prefers-reduced-motion: no-preference)";
+const subscribeDrift = (l: () => void) => {
+  const m = window.matchMedia(DRIFT_QUERY);
+  m.addEventListener("change", l);
+  return () => m.removeEventListener("change", l);
+};
+
+/**
+ * Parallax for a column: as its section scrolls past, the content moves `amount` px
+ * against the scroll (positive = arrives late and leaves early, negative = runs ahead),
+ * so neighbouring columns travel at different speeds. Off on phones and for reduced motion.
+ */
+export function Drift({ amount, children, className }: { amount: number; children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const on = useSyncExternalStore(subscribeDrift, () => window.matchMedia(DRIFT_QUERY).matches, () => false);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const y = useTransform(scrollYProgress, [0, 1], [amount, -amount]);
+  return (
+    <motion.div ref={ref} className={className} style={on ? { y } : undefined}>
       {children}
     </motion.div>
   );
