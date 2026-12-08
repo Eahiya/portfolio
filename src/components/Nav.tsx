@@ -89,7 +89,7 @@ export function Nav() {
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
         aria-label={`${profile.name} — back to top`}
-        className="notch-tl fixed left-2 top-2 z-50 flex min-w-[12.5vw] items-end gap-0.5 rounded-br-[18px] bg-paper pb-2.5 pl-3 pr-4 pt-2 md:left-3 md:top-3 md:pb-3 md:pl-4 md:pr-5"
+        className="notch-tl fixed left-2 top-2 z-50 flex min-w-[12.5vw] items-end justify-center gap-0.5 rounded-br-[18px] bg-paper pb-2.5 pl-3 pr-4 pt-2 md:left-3 md:top-3 md:pb-3 md:pl-4 md:pr-5"
       >
         <span className="headline text-[2.6rem] italic leading-none md:text-5xl">EA</span>
         <span className="headline text-[2.6rem] italic leading-none text-rosso md:text-5xl">13</span>

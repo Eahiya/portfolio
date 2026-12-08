@@ -233,7 +233,7 @@ export const certifications = [
 
 // Page order = the lap. Each section is a corner on the racing line.
 export const nav = [
-  { id: "driver", label: "The driver", sector: "S1", turn: "T1" },
+  { id: "driver", label: "The engineer", sector: "S1", turn: "T1" },
   { id: "stats", label: "Stats & skills", sector: "S1", turn: "T2" },
   { id: "projects", label: "Projects", sector: "S1", turn: "T3" },
   { id: "certifications", label: "Certifications", sector: "S2", turn: "T4" },

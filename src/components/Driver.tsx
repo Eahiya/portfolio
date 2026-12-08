@@ -17,7 +17,7 @@ export function Driver() {
           <div className="h-px w-full bg-ink/40" />
           <p className="label mt-4 flex items-center gap-4">
             <span className="h-[7px] w-[7px] rounded-full bg-rosso" />
-            The driver
+            The engineer
           </p>
         </Reveal>
 
