@@ -1,12 +1,10 @@
 "use client";
 
-import { animate, motion, useMotionValue, useScroll, useTransform, type MotionValue } from "motion/react";
-import { useEffect, useRef } from "react";
-import { useReducedMotion } from "@/lib/hooks";
+import { animate, motion, useMotionValue, useTransform, type MotionValue } from "motion/react";
+import { useEffect } from "react";
 
-// The site's one transition: a staircase of slanted bands that sweeps across the
-// whole screen and off again. Used between chapters (driven by scroll, so it runs
-// backwards when you scroll up) and for the reveal after the preloader (on a timer).
+// The reveal after the preloader: a staircase of slanted bands that sweeps off the
+// screen to uncover the page.
 //
 // `t` runs 0 -> 1 while the bands cover the screen (entering from the right) and
 // 1 -> 2 while they uncover it (leaving to the left). Each band has its own delay,
@@ -65,45 +63,6 @@ export function WipeBars({ t, tone }: { t: MotionValue<number>; tone: WipeTone }
         <Band key={`a${i}`} t={t} top={a.top} h={a.h} d={a.d} span={0.45} className={a.red ? "bg-rosso" : rule} />
       ))}
     </motion.div>
-  );
-}
-
-// How far (in viewport heights) the boundary travels while the bands cover, then uncover.
-const COVER = 0.6;
-const UNCOVER = 0.6;
-
-/**
- * A chapter break. Put it between two sections: as their boundary rises from 60% of
- * the screen to the top, the bands cover the screen; as it carries on past the top,
- * they leave and the next chapter is there. Takes no space in the layout.
- */
-export function ChapterWipe({ tone }: { tone: WipeTone }) {
-  const marker = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
-  const t = useMotionValue(0);
-  const { scrollY } = useScroll();
-
-  useEffect(() => {
-    if (reduced) return;
-    const update = () => {
-      const el = marker.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect().top / window.innerHeight;
-      t.set(r > 0 ? clamp01((COVER - r) / COVER) : 1 + clamp01(-r / UNCOVER));
-    };
-    update();
-    const off = scrollY.on("change", update);
-    window.addEventListener("resize", update);
-    return () => {
-      off();
-      window.removeEventListener("resize", update);
-    };
-  }, [reduced, scrollY, t]);
-
-  return (
-    <div ref={marker} aria-hidden className="relative h-0">
-      {!reduced && <WipeBars t={t} tone={tone} />}
-    </div>
   );
 }
 

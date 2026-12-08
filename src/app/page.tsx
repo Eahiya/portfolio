@@ -15,7 +15,6 @@ import { Preloader } from "@/components/Preloader";
 import { RaceLine } from "@/components/RaceLine";
 import { Sculpture } from "@/components/Sculpture";
 import { StrategyLab } from "@/components/StrategyLab";
-import { ChapterWipe } from "@/components/Wipe";
 
 export default function Home() {
   return (
@@ -26,12 +25,9 @@ export default function Home() {
       <main className="flex-1">
         {/* The story: film → driver → spec sheet → projects → certifications */}
         <Hero />
-        <ChapterWipe tone="paper" />
         <Driver />
         <Stats />
-        <ChapterWipe tone="carbon" />
         <Manifesto />
-        <ChapterWipe tone="paper" />
         <Projects />
         <Certifications />
 
