@@ -2,7 +2,7 @@
 // A wall runs along the inside of the track; its height is the car's speed and its
 // colour blends the driver inputs (white = full throttle, grey = lift, red = braking),
 // with height lines every 20 km/h and labelled ones at 100 / 200 / 300 km/h.
-// Around it: the detailed car from the Hot Lap, kerbs, gravel, grid boxes, brake
+// Around it: the detailed F1 car, kerbs, gravel, grid boxes, brake
 // boards, barriers, tyre walls and floodlights. Scroll drives a chase camera round
 // the lap, then pulls out to an orbiting overview while the car keeps lapping.
 

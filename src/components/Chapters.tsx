@@ -289,10 +289,9 @@ export function Certifications() {
 }
 
 const PADDOCK = [
-  { id: "hot-lap", turn: "T5", title: "Hot lap", line: "Drive Circuito 13 in 3D against a ghost car." },
-  { id: "data-lab", turn: "T6", title: "Data lab", line: "A lap simulated from physics, with live telemetry charts." },
+  { id: "data-lab", turn: "T5", title: "Data lab", line: "A lap simulated from physics, with live telemetry charts." },
   { id: "sculpture", turn: "3D", title: "The lap, sculpted", line: "The same lap as a 3D wall of speed you fly along." },
-  { id: "strategy", turn: "T7", title: "Strategy", line: "Pick a pit plan and try to beat the optimiser." },
+  { id: "strategy", turn: "T6", title: "Strategy", line: "Pick a pit plan and try to beat the optimiser." },
 ];
 
 /** Divider between the story and the interactive sections. */
@@ -312,10 +311,10 @@ export function Paddock() {
           </h2>
           <p className="mt-6 max-w-xl text-lg text-on-carbon-muted">
             You&apos;ve read the story. Everything below runs live in your browser: the same physics, data and models I
-            build with, for you to drive, simulate and outsmart.
+            build with, for you to simulate, explore and outsmart.
           </p>
         </Reveal>
-        <div className="mt-14 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-14 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
           {PADDOCK.map((c, i) => (
             <Reveal key={c.id} delay={i * 0.06}>
               <a

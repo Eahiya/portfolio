@@ -237,11 +237,10 @@ export const nav = [
   { id: "stats", label: "Stats & skills", sector: "S1", turn: "T2" },
   { id: "projects", label: "Projects", sector: "S1", turn: "T3" },
   { id: "certifications", label: "Certifications", sector: "S2", turn: "T4" },
-  { id: "hot-lap", label: "Hot lap", sector: "S2", turn: "T5" },
-  { id: "data-lab", label: "Data lab", sector: "S2", turn: "T6" },
-  { id: "strategy", label: "Strategy", sector: "S3", turn: "T7" },
-  { id: "github", label: "GitHub", sector: "S3", turn: "T8" },
-  { id: "contact", label: "Contact", sector: "S3", turn: "T9" },
+  { id: "data-lab", label: "Data lab", sector: "S2", turn: "T5" },
+  { id: "strategy", label: "Strategy", sector: "S3", turn: "T6" },
+  { id: "github", label: "GitHub", sector: "S3", turn: "T7" },
+  { id: "contact", label: "Contact", sector: "S3", turn: "T8" },
 ];
 
 export const sponsors = [

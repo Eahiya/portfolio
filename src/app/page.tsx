@@ -3,7 +3,6 @@ import { Certifications, Manifesto, Paddock, Projects } from "@/components/Chapt
 import { Contact } from "@/components/Contact";
 import { Dashboard } from "@/components/Dashboard";
 import { DataLab } from "@/components/DataLab";
-import { DriveGame } from "@/components/DriveGame";
 import { Driver, Stats } from "@/components/Driver";
 import { EngineerChat } from "@/components/EngineerChat";
 import { Cursor, EasterEggs, Toasts } from "@/components/Extras";
@@ -33,7 +32,6 @@ export default function Home() {
 
         {/* The paddock: the interactive pieces */}
         <Paddock />
-        <DriveGame />
         <DataLab />
         <Sculpture />
         <StrategyLab />

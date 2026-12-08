@@ -19,7 +19,6 @@ const gearFor = (k: number) => (k < 8 ? 0 : k < 95 ? 1 : k < 135 ? 2 : k < 170 ?
 export function Dashboard() {
   const lap = useMemo(() => generateLap(), []);
   const introDone = useIntroDone();
-  const inLap = useSectionInView("hot-lap");
   const in3d = useSectionInView("sculpture", 0.05);
   const onHero = useSectionInView("top", 0.3);
   // Full dashboard in the data sections; a small chip everywhere else (expands on hover).
@@ -28,7 +27,7 @@ export function Dashboard() {
   const inData = inDataLab || inStrategy;
   const [hover, setHover] = useState(false);
   const full = inData || hover;
-  const inGame = inLap || in3d || onHero;
+  const inGame = in3d || onHero;
   const soundOn = useSoundEnabled();
   const [open, setOpen] = useState(true);
   const [drs, setDrs] = useState(false);
