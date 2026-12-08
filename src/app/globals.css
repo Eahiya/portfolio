@@ -292,5 +292,12 @@ body {
 }
 .scroll-cue { animation: scroll-cue 2.2s cubic-bezier(.76,0,.24,1) infinite; }
 
+/* Sculpture: camera tag slides in on each cut */
+@keyframes cam-cut {
+  0% { clip-path: inset(0 100% 0 0); }
+  100% { clip-path: inset(0 0 0 0); }
+}
+.cam-cut { animation: cam-cut 0.45s cubic-bezier(.76,0,.24,1) both; }
+
 /* Preloader: hidden for reduced motion */
 @media (prefers-reduced-motion: reduce) { .preloader { display: none; } }

@@ -8,6 +8,11 @@
 
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { createCar } from "./f1car";
 import type { Lap, Sample } from "./telemetry";
 
@@ -19,7 +24,10 @@ const WALL_H = 160; // wall height at 340 km/h
 const CAR_SCALE = 1.5; // a little larger than life so it reads from the chase cam
 const CHASE_END = 0.62; // scroll fraction where the chase cam hands over
 
-export type SculptureFrame = { sample: Sample; mode: "chase" | "overview" };
+const BUILD = 18; // metres behind the car over which the freshly sculpted wall rises to full height
+
+export type CamKind = "chase" | "onboard" | "trackside" | "heli";
+export type SculptureFrame = { sample: Sample; mode: "chase" | "overview"; cam: { kind: CamKind; label: string; id: number } };
 
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat = true) {
   const cv = document.createElement("canvas");
@@ -53,21 +61,82 @@ export function createSculpture(
 ) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
-  renderer.setClearColor(0x0e0e11, 1);
+  const HAZE = 0x15121a; // the night sky at the horizon; fog and clear colour match it
+  renderer.setClearColor(HAZE, 1);
   renderer.toneMapping = THREE.NeutralToneMapping;
+  // Bloom, shadows and heat haze on larger screens; phones get the plain render.
+  const rich = window.matchMedia("(min-width: 768px)").matches;
+  if (rich) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  }
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x0e0e11, 0.0007);
+  scene.fog = new THREE.FogExp2(HAZE, 0.0007);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.35;
   pmrem.dispose();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 9000);
 
-  scene.add(new THREE.HemisphereLight(0xb8bccf, 0x1a1414, 0.9));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-  sun.position.set(400, 800, 300);
-  scene.add(sun);
+  // Night race: a dim cool sky fill, and a key light from the floodlight banks that
+  // follows the car so it casts a crisp shadow wherever it is.
+  scene.add(new THREE.HemisphereLight(0x8d96b8, 0x140f12, 0.5));
+  const key = new THREE.DirectionalLight(0xfff1de, 1.1);
+  key.position.set(400, 800, 300);
+  if (rich) {
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = key.shadow.camera.bottom = -22;
+    key.shadow.camera.right = key.shadow.camera.top = 22;
+    key.shadow.camera.near = 1;
+    key.shadow.camera.far = 160;
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.02;
+    key.shadow.radius = 3;
+  }
+  scene.add(key, key.target);
+  const KEY_DIR = new THREE.Vector3(0.45, 1, 0.3).normalize();
+
+  // sky dome: deep blue overhead, warm city haze at the horizon, and stars
+  {
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(8000, 32, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: { uHaze: { value: new THREE.Color(HAZE) } },
+        vertexShader: /* glsl */ `
+          varying vec3 vDir;
+          void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uHaze; varying vec3 vDir;
+          void main() {
+            float h = max(vDir.y, 0.0);
+            vec3 zenith = vec3(0.012, 0.016, 0.04);
+            vec3 c = mix(uHaze, zenith, smoothstep(0.0, 0.45, h));
+            c += vec3(0.07, 0.04, 0.03) * exp(-h * 18.0); // sodium glow of the city on the horizon
+            gl_FragColor = vec4(c, 1.0);
+          }`,
+      })
+    );
+    sky.renderOrder = -10;
+    scene.add(sky);
+    const n = 1400;
+    const pos = new Float32Array(n * 3);
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < n; k++) {
+      const u = rnd() * Math.PI * 2;
+      const y = 0.12 + rnd() * 0.88;
+      const r = Math.sqrt(1 - y * y);
+      pos.set([Math.cos(u) * r * 7000, y * 7000, Math.sin(u) * r * 7000], k * 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xcfd6ff, size: 1.4, sizeAttenuation: false, transparent: true, opacity: 0.55, fog: false, depthWrite: false })));
+  }
 
   // ---------- centreline ----------
   const { samples, bounds } = lap;
@@ -164,6 +233,8 @@ export function createSculpture(
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, o.mat);
+    m.receiveShadow = !o.h;
+    m.castShadow = !!o.h;
     scene.add(m);
     return m;
   };
@@ -176,6 +247,7 @@ export function createSculpture(
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.3;
+    floor.receiveShadow = true;
     scene.add(floor);
     const grid = new THREE.GridHelper(4000, 80, 0x26262d, 0x1a1a20);
     grid.position.y = -0.28;
@@ -284,6 +356,19 @@ export function createSculpture(
   const WHITE = new THREE.Color(0xf5f3ef);
   const RED = new THREE.Color(0xd40000);
   // blend the inputs, then soften the hand-over between them
+  // The wall is drawn by the lap: during the chase it only exists behind the car,
+  // rising out of the ground over BUILD metres with a hot leading edge; pulling out,
+  // the rest of it sweeps up round the circuit. Both shaders share these uniforms.
+  const wallU = { uDist: { value: 0 }, uAll: { value: 0 }, uLen: { value: lap.length }, uBuild: { value: BUILD } };
+  const growGLSL = /* glsl */ `
+    uniform float uDist; uniform float uAll; uniform float uLen; uniform float uBuild;
+    attribute float ad;
+    float behind() { return uDist - ad; }
+    float grow() {
+      float built = smoothstep(-1.0, uBuild, behind());
+      float sweep = smoothstep(0.0, 1.0, clamp(uAll * 1.35 - (ad / uLen) * 0.35, 0.0, 1.0));
+      return max(built, sweep);
+    }`;
   const raw = samples.map((s) => GREY.clone().lerp(WHITE, s.throttle / 100).lerp(RED, Math.min(1, (s.brake / 100) * 1.6)));
   const rs = smoothArr(raw.map((c) => c.r), 1.6);
   const gs = smoothArr(raw.map((c) => c.g), 1.6);
@@ -292,6 +377,7 @@ export function createSculpture(
     const pos: number[] = [];
     const col: number[] = [];
     const vh: number[] = [];
+    const ad: number[] = [];
     const idx: number[] = [];
     const top: THREE.Vector3[] = [];
     const topCol: number[] = [];
@@ -302,6 +388,7 @@ export function createSculpture(
       pos.push(b.x, 0, b.z, b.x, h, b.z);
       col.push(rs[k], gs[k], bs[k], rs[k], gs[k], bs[k]);
       vh.push(0, 1);
+      ad.push(i * STEP, i * STEP);
       top.push(new THREE.Vector3(b.x, h, b.z));
       topCol.push(rs[k], gs[k], bs[k]);
       if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
@@ -310,24 +397,31 @@ export function createSculpture(
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("acol", new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute("vh", new THREE.Float32BufferAttribute(vh, 1));
+    g.setAttribute("ad", new THREE.Float32BufferAttribute(ad, 1));
     g.setIndex(idx);
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
-      uniforms: { uH: { value: WALL_H } },
+      uniforms: { uH: { value: WALL_H }, ...wallU },
       vertexShader: /* glsl */ `
         attribute vec3 acol; attribute float vh;
-        varying vec3 vC; varying float vH; varying float vY;
+        varying vec3 vC; varying float vH; varying float vY; varying float vG; varying float vFresh;
+        ${growGLSL}
         void main() {
-          vC = acol; vH = vh; vY = position.y;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          float g = grow();
+          vec3 p = vec3(position.x, position.y * g, position.z);
+          vC = acol; vH = vh; vY = p.y; vG = g;
+          float b = behind();
+          vFresh = (1.0 - smoothstep(0.0, 70.0, b)) * step(-1.0, b) * (1.0 - uAll);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: /* glsl */ `
         uniform float uH;
-        varying vec3 vC; varying float vH; varying float vY;
+        varying vec3 vC; varying float vH; varying float vY; varying float vG; varying float vFresh;
         void main() {
+          if (vG < 0.004) discard;
           float kmh = vY / uH * 340.0;
           float aa = max(fwidth(kmh), 0.001);
           float d20 = abs(mod(kmh + 10.0, 20.0) - 10.0);
@@ -336,15 +430,37 @@ export function createSculpture(
           float major = (1.0 - smoothstep(0.0, aa * 2.2, d100)) * step(50.0, kmh);
           float a = mix(0.03, 0.55, pow(vH, 1.8));
           vec3 c = vC * (0.6 + 0.5 * vH) + minor * 0.14 + major * 0.5;
-          gl_FragColor = vec4(c, a + minor * 0.2 + major * 0.5);
+          c += vFresh * (vC * 0.25 + vec3(0.3, 0.04, 0.02) * (1.0 - vH));
+          gl_FragColor = vec4(c, a + minor * 0.2 + major * 0.5 + vFresh * 0.08);
         }`,
     });
     scene.add(new THREE.Mesh(g, mat));
     const tg = new THREE.BufferGeometry().setFromPoints(top);
-    tg.setAttribute("color", new THREE.Float32BufferAttribute(topCol, 3));
-    scene.add(new THREE.Line(tg, new THREE.LineBasicMaterial({ vertexColors: true })));
+    tg.setAttribute("acol", new THREE.Float32BufferAttribute(topCol, 3));
+    tg.setAttribute("ad", new THREE.Float32BufferAttribute(top.map((_, i) => i * STEP), 1));
+    scene.add(
+      new THREE.Line(
+        tg,
+        new THREE.ShaderMaterial({
+          uniforms: wallU,
+          transparent: true,
+          vertexShader: /* glsl */ `
+            attribute vec3 acol; varying vec3 vC; varying float vG;
+            ${growGLSL}
+            void main() {
+              vG = grow(); vC = acol * (1.0 + 0.8 * (1.0 - smoothstep(0.0, 70.0, behind())) * (1.0 - uAll));
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x, position.y * vG, position.z, 1.0);
+            }`,
+          fragmentShader: /* glsl */ `
+            varying vec3 vC; varying float vG;
+            void main() { if (vG < 0.004) discard; gl_FragColor = vec4(vC, 1.0); }`,
+        })
+      )
+    );
   }
 
+  // things that sit on the wall appear once the wall under them exists
+  const onWall: { obj: THREE.Object3D; d: number }[] = [];
   const fontFamily = getComputedStyle(document.body).fontFamily || "system-ui";
   const spriteTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
     const t = canvasTex(w, h, draw, false);
@@ -380,6 +496,7 @@ export function createSculpture(
         sp.scale.set(15, 5, 1);
         sp.center.set(0, 0.5);
         scene.add(sp);
+        onWall.push({ obj: sp, d: best * STEP });
       }
     }
   }
@@ -409,14 +526,17 @@ export function createSculpture(
     sp.scale.set(140, 35, 1);
     scene.add(sp);
     labels.push(sp);
+    onWall.push({ obj: sp, d: i * STEP });
     const stem = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(b.x, h, b.z), new THREE.Vector3(b.x, h + 22, b.z)]),
       new THREE.LineBasicMaterial({ color: 0xd40000, transparent: true, opacity: 0.8 })
     );
     scene.add(stem);
+    onWall.push({ obj: stem, d: i * STEP });
     const dot = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 12), new THREE.MeshBasicMaterial({ color: 0xd40000 }));
     dot.position.set(b.x, h, b.z);
     scene.add(dot);
+    onWall.push({ obj: dot, d: i * STEP });
   }
 
   // ---------- brake boards: 150 / 100 / 50 m before each braking point ----------
@@ -470,6 +590,7 @@ export function createSculpture(
   }
 
   // ---------- outer barrier, tyre walls, floodlights ----------
+  const floods: { head: THREE.Vector3; pool: THREE.Vector3; i: number }[] = [];
   {
     const boards = ["EAHIYA", "#13", "DATA · DRIVEN", "TELEMETRY", "EAHIYA", "PIT WALL", "#13", "FULL STACK"];
     const barrierTex = canvasTex(2048, 96, (g) => {
@@ -536,6 +657,37 @@ export function createSculpture(
     });
     const poleGeo = new THREE.CylinderGeometry(0.25, 0.4, 22, 8).translate(0, 11, 0);
     const headGeo = new THREE.BoxGeometry(3.2, 1.2, 0.5);
+    headMat.color.setScalar(2.2); // brighter than white, so the bloom picks the lamps out
+    // a faint beam down to the track and a warm pool of light where it lands
+    const beamMat = new THREE.MeshBasicMaterial({
+      map: canvasTex(
+        4,
+        64,
+        (g) => {
+          const grd = g.createLinearGradient(0, 0, 0, 64);
+          grd.addColorStop(0, "rgba(255,240,215,1)");
+          grd.addColorStop(1, "rgba(255,240,215,0)");
+          g.fillStyle = grd;
+          g.fillRect(0, 0, 4, 64);
+        },
+        false
+      ),
+      transparent: true,
+      opacity: 0.075,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: true,
+    });
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: glowMat.map,
+      color: 0xffe2bd,
+      transparent: true,
+      opacity: 0.32,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const every = Math.max(1, Math.round(220 / STEP));
     for (let i = 0; i < N; i += every) {
       const t = tan(i);
@@ -551,6 +703,19 @@ export function createSculpture(
       glow.position.copy(head.position);
       glow.scale.setScalar(16);
       scene.add(glow);
+
+      const target = at(i).clone().addScaledVector(leftOf(t), -2).setY(0.07);
+      const pool = new THREE.Mesh(poolGeo, poolMat);
+      pool.position.copy(target);
+      pool.scale.set(34, 1, 34);
+      scene.add(pool);
+      const dir = head.position.clone().sub(target);
+      const len = dir.length();
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 13, len, 24, 1, true), beamMat);
+      beam.position.copy(target).addScaledVector(dir, 0.5);
+      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      scene.add(beam);
+      floods.push({ head: head.position.clone(), pool: target, i });
     }
   }
 
@@ -563,6 +728,108 @@ export function createSculpture(
   const frontLight = new THREE.PointLight(0xdfe6ff, 40, 26, 2);
   scene.add(rearLight, frontLight);
   let drs = 0;
+
+  // two real spotlights borrowed from the floodlights nearest the car
+  const spots = [0, 1].map(() => {
+    const sp = new THREE.SpotLight(0xfff0d8, 0, 0, 0.55, 0.7, 2);
+    scene.add(sp, sp.target);
+    return sp;
+  });
+
+  // ---------- particles: sparks from the plank, smoke from locked tyres ----------
+  const particles = (max: number, additive: boolean) => {
+    const pos = new Float32Array(max * 3);
+    const col = new Float32Array(max * 3);
+    const alpha = new Float32Array(max);
+    const size = new Float32Array(max);
+    const vel = new Float32Array(max * 3);
+    const life = new Float32Array(max);
+    const age = new Float32Array(max);
+    const base = new Float32Array(max * 2); // start alpha, start size
+    const grow = new Float32Array(max);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("aCol", new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("aA", new THREE.BufferAttribute(alpha, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("aS", new THREE.BufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage));
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      uniforms: { uScale: { value: 800 } },
+      vertexShader: /* glsl */ `
+        uniform float uScale; attribute vec3 aCol; attribute float aA; attribute float aS;
+        varying vec3 vC; varying float vA;
+        void main() {
+          vC = aCol; vA = aA;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aA > 0.0 ? aS * uScale / -mv.z : 0.0;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying vec3 vC; varying float vA;
+        void main() {
+          float r = length(gl_PointCoord - 0.5);
+          float a = smoothstep(0.5, 0.0, r) * vA;
+          if (a < 0.003) discard;
+          gl_FragColor = vec4(vC, a);
+        }`,
+    });
+    const pts = new THREE.Points(g, mat);
+    pts.frustumCulled = false;
+    scene.add(pts);
+    let next = 0;
+    return {
+      mat,
+      spawn(p: THREE.Vector3, v: THREE.Vector3, lifeS: number, sz: number, a: number, c: THREE.Color, growBy = 0) {
+        const k = next;
+        next = (next + 1) % max;
+        pos.set([p.x, p.y, p.z], k * 3);
+        vel.set([v.x, v.y, v.z], k * 3);
+        col.set([c.r, c.g, c.b], k * 3);
+        life[k] = lifeS;
+        age[k] = 0;
+        base[k * 2] = a;
+        base[k * 2 + 1] = sz;
+        grow[k] = growBy;
+        alpha[k] = a;
+        size[k] = sz;
+      },
+      update(dt: number, gravity: number, drag: number) {
+        for (let k = 0; k < max; k++) {
+          if (alpha[k] <= 0) continue;
+          age[k] += dt;
+          const f = age[k] / life[k];
+          if (f >= 1) {
+            alpha[k] = 0;
+            continue;
+          }
+          vel[k * 3 + 1] += gravity * dt;
+          const dg = Math.max(0, 1 - drag * dt);
+          for (let a = 0; a < 3; a++) {
+            vel[k * 3 + a] *= dg;
+            pos[k * 3 + a] += vel[k * 3 + a] * dt;
+          }
+          if (pos[k * 3 + 1] < 0.05 && vel[k * 3 + 1] < 0) {
+            pos[k * 3 + 1] = 0.05;
+            vel[k * 3 + 1] *= -0.3; // sparks skip off the tarmac
+          }
+          alpha[k] = base[k * 2] * (1 - f) * (1 - f);
+          size[k] = base[k * 2 + 1] * (1 + grow[k] * f);
+        }
+        for (const n of ["position", "aCol", "aA", "aS"]) g.attributes[n].needsUpdate = true;
+      },
+    };
+  };
+  const sparks = particles(500, true);
+  const smoke = particles(260, false);
+  const SPARK = new THREE.Color(2.4, 1.15, 0.35);
+  const SMOKE = new THREE.Color(0.62, 0.62, 0.66);
+  let discHeat = 0;
+  const tmpV = new THREE.Vector3();
+  const tmpV2 = new THREE.Vector3();
+  let rnd = 11;
+  const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
 
   // glowing "now" pillar: car -> current speed on the wall
   const pillarGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]);
@@ -584,6 +851,82 @@ export function createSculpture(
   const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true }));
   scene.add(trail);
 
+  // ---------- post: heat haze behind the car, bloom, tone mapping ----------
+  let composer: EffectComposer | null = null;
+  let haze: ShaderPass | null = null;
+  if (rich) {
+    composer = new EffectComposer(renderer);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.addPass(new RenderPass(scene, camera));
+    haze = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+        uC: { value: new THREE.Vector2(0.5, 0.5) },
+        uR: { value: new THREE.Vector2(0.05, 0.05) },
+        uT: { value: 0 },
+        uAmt: { value: 0 },
+      },
+      vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse; uniform vec2 uC; uniform vec2 uR; uniform float uT; uniform float uAmt; varying vec2 vUv;
+        void main() {
+          vec2 d = (vUv - uC) / uR;
+          float m = exp(-dot(d, d)) * uAmt;
+          vec2 off = vec2(sin(vUv.y * 150.0 + uT * 23.0) + sin(vUv.y * 63.0 - uT * 17.0), cos(vUv.x * 120.0 + uT * 29.0)) * 0.0016 * m;
+          gl_FragColor = texture2D(tDiffuse, vUv + off);
+        }`,
+    });
+    composer.addPass(haze);
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.45, 0.45, 0.92));
+    composer.addPass(new OutputPass());
+  }
+  car.brakeGlow.color.setRGB(2.4, 0.75, 0.18);
+
+  // ---------- broadcast cameras ----------
+  // Chase by default; a trackside camera at each corner (from the braking zone to
+  // the exit); on long straights an onboard T-cam, and a helicopter shot on the
+  // longest one. Each change is a hard cut, like a TV feed.
+  type Seg = { kind: CamKind; label: string; id: number; ci: number };
+  const chaseSeg: Seg = { kind: "chase", label: "Chase cam", id: 0, ci: 0 };
+  const segAt: Seg[] = new Array(N).fill(chaseSeg);
+  {
+    let id = 1;
+    const open = Math.round(140 / STEP); // the opening shot stays on the chase cam
+    for (const c of [...lap.corners].sort((a, b) => a.d - b.d)) {
+      const ci = Math.round(c.d / STEP);
+      const seg: Seg = { kind: "trackside", label: `Trackside · ${c.name}`, id: id++, ci };
+      for (let j = ci - Math.round(110 / STEP); j <= ci + Math.round(45 / STEP); j++) if (j >= open && j < N) segAt[j] = seg;
+    }
+    const runs: [number, number][] = [];
+    for (let j = 0; j < N; ) {
+      if (segAt[j] !== chaseSeg) {
+        j++;
+        continue;
+      }
+      let k = j;
+      while (k < N && segAt[k] === chaseSeg) k++;
+      runs.push([j, k]);
+      j = k;
+    }
+    const longest = runs.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a), [0, 0]);
+    for (const [a, b] of runs) {
+      const len = b - a;
+      if (len * STEP < 420) continue;
+      const on: Seg = { kind: "onboard", label: "Onboard · T-cam", id: id++, ci: 0 };
+      for (let j = a + Math.round(len * 0.3); j < a + Math.round(len * 0.62); j++) segAt[j] = on;
+      if (a === longest[0] && len * STEP > 600) {
+        const heli: Seg = { kind: "heli", label: "Heli cam", id: id++, ci: 0 };
+        for (let j = a + Math.round(len * 0.7); j < a + Math.round(len * 0.95); j++) segAt[j] = heli;
+      }
+    }
+  }
+  // where the fronts lock: the first 70 m of each big stop
+  const lockAt = samples.map((smp, i) => {
+    if (smp.brake < 90 || smp.speed < 140) return false;
+    for (let k = 1; k * STEP <= 70; k++) if (samples[wrap(i - k)].brake === 0) return true;
+    return false;
+  });
+
   // ---------- animation state ----------
   let progress = 0;
   let autoDist = 0;
@@ -599,6 +942,7 @@ export function createSculpture(
   const camPos = new THREE.Vector3(0, span * 0.6, span * 0.8);
   const camTarget = new THREE.Vector3();
   let first = true;
+  let lastSeg = -1;
 
   const smooth = (x: number) => x * x * (3 - 2 * x);
 
@@ -637,9 +981,18 @@ export function createSculpture(
     car.spin.forEach((w) => (w.rotation.x += moved / car.wheelRadius));
     const steer = Math.max(-0.35, Math.min(0.35, Math.atan(3.6 * sN[wrap(i)]) * 1.6));
     car.steer.forEach((g) => (g.rotation.y = steer));
-    car.brakeGlow.opacity = Math.min(1, sample.brake / 70) * 0.9;
+    // brake discs heat up under braking and take a moment to cool
+    discHeat = Math.max(discHeat - dt * 0.6, Math.min(1, sample.brake / 70));
+    car.brakeGlow.opacity = discHeat * 0.95;
     const braking = sample.brake > 0;
-    car.rainLight.color.setHex(braking || Math.floor(time * 6) % 2 === 0 ? 0xff1a10 : 0x330000);
+    if (braking || Math.floor(time * 6) % 2 === 0) car.rainLight.color.setRGB(2.6, 0.12, 0.06);
+    else car.rainLight.color.setRGB(0.2, 0, 0);
+
+    // the wall exists behind the car
+    const wallDist = chase * lap.length * 0.999;
+    wallU.uDist.value = wallDist;
+    wallU.uAll.value = e;
+    for (const w of onWall) w.obj.visible = e > 0.3 || wallDist - w.d > BUILD * 0.6;
     const drsWant = sample.throttle >= 99 && sample.speed > 250 && Math.abs(sN[wrap(i)]) < 0.01 ? 1 : 0;
     drs += (drsWant - drs) * Math.min(1, dt * 8);
     car.drsFlap.rotation.x = -0.5 * drs;
@@ -648,6 +1001,47 @@ export function createSculpture(
     rearLight.position.copy(p).addScaledVector(back, 4).setY(1.2);
     rearLight.intensity = braking ? 120 : 25;
     frontLight.position.copy(p).addScaledVector(ahead, 7).setY(2);
+
+    // the key light and two floodlights follow the car
+    const near0 = 1 - e;
+    key.target.position.copy(p);
+    key.position.copy(p).addScaledVector(KEY_DIR, 80);
+    const nearest = floods
+      .map((f) => ({ f, d: f.pool.distanceToSquared(p) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 2);
+    spots.forEach((sp, k) => {
+      const f = nearest[k]?.f;
+      if (!f) return;
+      sp.position.copy(f.head);
+      sp.target.position.copy(f.pool);
+      sp.intensity = 2600 * near0;
+    });
+
+    // sparks off the plank flat out and over the bumps; smoke when the fronts lock
+    if (!opts.reducedMotion && near0 > 0.5 && moved > 0) {
+      const flat = sample.speed > 280 && sample.throttle > 95;
+      const bump = Math.sin(dist * 0.11) + Math.sin(dist * 0.047 + 1) > 1.1;
+      const dive = braking && sample.speed > 230;
+      const n = Math.min(40, Math.round(moved * ((flat ? (bump ? 3.5 : 0.5) : 0) + (dive ? 2.5 : 0)) + (rand() < 0.3 ? 0.5 : 0)));
+      for (let k = 0; k < n; k++) {
+        car.group.localToWorld(tmpV.set((rand() - 0.5) * 0.5, 0.05, -0.6 - rand() * 1.4));
+        tmpV2.copy(ahead).multiplyScalar(-(2 + rand() * 7)).add(leftOf(ahead).multiplyScalar((rand() - 0.5) * 4));
+        tmpV2.y = 1.2 + rand() * 4.5;
+        sparks.spawn(tmpV, tmpV2, 0.25 + rand() * 0.35, 0.07, 1, SPARK);
+      }
+      if (lockAt[wrap(i)]) {
+        const m = Math.min(12, Math.round(moved * 0.9) + 1);
+        for (const sx of [-0.82, 0.82])
+          for (let k = 0; k < m; k++) {
+            car.group.localToWorld(tmpV.set(sx, 0.18, 1.78 - rand() * 0.4));
+            tmpV2.set((rand() - 0.5) * 1.2, 0.4 + rand() * 0.9, (rand() - 0.5) * 1.2).addScaledVector(ahead, -1);
+            smoke.spawn(tmpV, tmpV2, 1.3 + rand() * 0.9, 0.9, 0.3, SMOKE, 3.2);
+          }
+      }
+    }
+    sparks.update(dt, -9.8, 1.4);
+    smoke.update(dt, 0.3, 1.1);
 
     // pillar + pip at current wall height
     const wb = wallBase(i);
@@ -666,48 +1060,97 @@ export function createSculpture(
     tp.needsUpdate = true;
 
     // cameras
+    const seg = e > 0 ? chaseSeg : segAt[wrap(i)];
+    const cut = seg.id !== lastSeg;
+    lastSeg = seg.id;
     const lookDir = tan(i + 6).clone().add(tan(i)).normalize();
     const right = leftOf(lookDir).negate();
-    const chasePos = p.clone().addScaledVector(lookDir, -20).addScaledVector(right, 4).setY(7.5);
-    const chaseTarget = p.clone().addScaledVector(lookDir, 30).setY(2.5);
+    let wantPos: THREE.Vector3;
+    let wantTarget: THREE.Vector3;
+    let wantFov: number;
+    let snap = false;
+    const speedK = sample.speed / 340;
+    const near = 1 - e;
+    if (seg.kind === "onboard") {
+      wantPos = car.group.localToWorld(new THREE.Vector3(0, 1.42, -1.35));
+      wantTarget = car.group.localToWorld(new THREE.Vector3(0, 0.4, 30));
+      wantFov = 72 + speedK * 6;
+      snap = true;
+    } else if (seg.kind === "trackside") {
+      const ci = seg.ci;
+      wantPos = at(ci).clone().addScaledVector(leftOf(tan(ci)), -(BARRIER + 6)).addScaledVector(tan(ci), -35).setY(5.5);
+      wantTarget = p.clone().setY(1);
+      const d = wantPos.distanceTo(wantTarget);
+      const fit = camera.aspect < 1 ? 7.5 / camera.aspect : 7.5; // keep the whole car in frame on tall screens
+      wantFov = Math.max(7, Math.min(70, ((2 * Math.atan(fit / d)) * 180) / Math.PI));
+    } else if (seg.kind === "heli") {
+      wantPos = p.clone().addScaledVector(lookDir, -70).addScaledVector(right, 45).setY(75);
+      wantTarget = p.clone().addScaledVector(lookDir, 10);
+      wantFov = 30;
+    } else {
+      wantPos = p.clone().addScaledVector(lookDir, -20).addScaledVector(right, 4).setY(7.5);
+      wantTarget = p.clone().addScaledVector(lookDir, 30).setY(2.5);
+      wantFov = fovBase + (opts.reducedMotion ? 0 : speedK * 12 * near);
+    }
 
     if (!opts.reducedMotion) orbit += dt * 0.05 * e;
     const R = span * (camera.aspect < 1 ? 1.35 : 0.95);
     const overPos = new THREE.Vector3(Math.cos(orbit) * R, span * (camera.aspect < 1 ? 1.2 : 0.85), Math.sin(orbit) * R);
     const overTarget = new THREE.Vector3(0, -40, 0);
+    wantPos.lerp(overPos, e);
+    wantTarget.lerp(overTarget, e);
+    wantFov = wantFov + (fovBase - wantFov) * e;
 
-    const wantPos = chasePos.lerp(overPos, e);
-    const wantTarget = chaseTarget.lerp(overTarget, e);
-    const k = first ? 1 : 1 - Math.pow(0.0008, dt); // frame-rate independent smoothing
+    const k = first || cut || snap ? 1 : 1 - Math.pow(0.0008, dt); // frame-rate independent smoothing
     first = false;
     camPos.lerp(wantPos, k);
     camTarget.lerp(wantTarget, k);
     camera.position.copy(camPos);
 
-    // the chase cam breathes with speed: wider view, a little shake flat out, a lean into corners
-    const near = 1 - e;
-    const speedK = sample.speed / 340;
-    if (!opts.reducedMotion && near > 0) {
-      const shake = Math.max(0, (sample.speed - 270) / 70) * 0.12 * near;
+    // the chase and onboard cams breathe with speed: a little shake flat out, a lean into corners
+    const handheld = seg.kind === "chase" || seg.kind === "onboard";
+    if (!opts.reducedMotion && near > 0 && handheld) {
+      const shake = (Math.max(0, (sample.speed - 270) / 70) * 0.12 + (seg.kind === "onboard" ? 0.012 : 0)) * near;
       camera.position.x += Math.sin(time * 37) * shake;
       camera.position.y += Math.sin(time * 53 + 1.3) * shake;
     }
     camera.lookAt(camTarget);
-    const wantRoll = opts.reducedMotion ? 0 : Math.max(-0.1, Math.min(0.1, -sN[wrap(i + 4)] * 1.6)) * near;
-    roll += (wantRoll - roll) * Math.min(1, dt * 3);
+    const lean = seg.kind === "onboard" ? 2.6 : seg.kind === "chase" ? 1.6 : 0;
+    const wantRoll = opts.reducedMotion ? 0 : Math.max(-0.12, Math.min(0.12, -sN[wrap(i + 4)] * lean)) * near;
+    roll = cut ? wantRoll : roll + (wantRoll - roll) * Math.min(1, dt * 3);
     camera.rotateZ(roll);
-    const wantFov = fovBase + (opts.reducedMotion ? 0 : speedK * 12 * near);
-    fov += (wantFov - fov) * Math.min(1, dt * 2.5);
+    fov = cut || first ? wantFov : fov + (wantFov - fov) * Math.min(1, dt * (seg.kind === "trackside" ? 6 : 2.5));
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
+    const pxScale = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    sparks.mat.uniforms.uScale.value = pxScale;
+    smoke.mat.uniforms.uScale.value = pxScale;
+
+    // heat haze over the engine cover and exhaust, strongest on the throttle
+    if (haze) {
+      const u = haze.uniforms;
+      const amt = seg.kind === "onboard" || opts.reducedMotion ? 0 : near * (0.35 + 0.65 * (sample.throttle / 100));
+      u.uAmt.value = amt;
+      u.uT.value = time;
+      if (amt > 0) {
+        const c = car.group.localToWorld(tmpV.set(0, 1.0, -3.2)).project(camera);
+        const edge = tmpV2.copy(car.group.localToWorld(new THREE.Vector3(0, 1.0, -3.2))).addScaledVector(right, 1.3).project(camera);
+        const r = Math.max(0.01, Math.abs(edge.x - c.x) / 2);
+        u.uC.value.set(c.x * 0.5 + 0.5, c.y * 0.5 + 0.5);
+        u.uR.value.set(r, r * camera.aspect);
+        if (c.z > 1) u.uAmt.value = 0;
+      }
     }
 
     // labels fade in as we pull out
     for (const l of labels) (l.material as THREE.SpriteMaterial).opacity = 0.35 + 0.65 * e;
 
-    renderer.render(scene, camera);
-    opts.onFrame?.({ sample, mode: e > 0.5 ? "overview" : "chase" });
+    if (composer) composer.render(dt);
+    else renderer.render(scene, camera);
+    opts.onFrame?.({ sample, mode: e > 0.5 ? "overview" : "chase", cam: { kind: seg.kind, label: e > 0.5 ? "Overview · live lap" : seg.label, id: e > 0.5 ? -1 : seg.id } });
     if (running) raf = requestAnimationFrame(frame);
   }
 
@@ -717,6 +1160,7 @@ export function createSculpture(
     },
     resize(w: number, h: number) {
       renderer.setSize(w, h, false);
+      composer?.setSize(w, h);
       camera.aspect = w / h;
       fovBase = w < 640 ? 70 : 55;
       fov = fovBase;
@@ -746,6 +1190,7 @@ export function createSculpture(
         });
       });
       scene.environment?.dispose();
+      composer?.dispose();
       renderer.dispose();
     },
   };

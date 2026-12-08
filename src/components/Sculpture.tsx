@@ -22,6 +22,9 @@ export function Sculpture() {
   const dotRef = useRef<SVGCircleElement>(null);
   const clipRef = useRef<SVGRectElement>(null);
   const cursorRef = useRef<SVGLineElement>(null);
+  const camTagRef = useRef<HTMLDivElement>(null);
+  const camNameRef = useRef<HTMLSpanElement>(null);
+  const camNumRef = useRef<HTMLSpanElement>(null);
 
   // circuit map and full-lap speed trace for the dashboard strip
   const hud = useMemo(() => {
@@ -67,9 +70,22 @@ export function Sculpture() {
         if (cancelled) return;
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         let n = 0;
+        let camId: number | null = null;
         scene = createSculpture(cv, lap, {
           reducedMotion,
-          onFrame: ({ sample, mode }) => {
+          onFrame: ({ sample, mode, cam }) => {
+            // a TV-style tag slides in on every camera cut
+            if (cam.id !== camId) {
+              camId = cam.id;
+              const tag = camTagRef.current;
+              if (camNameRef.current) camNameRef.current.textContent = cam.label;
+              if (camNumRef.current) camNumRef.current.textContent = cam.id < 0 ? "Wide" : `Cam ${cam.id + 1}`;
+              if (tag) {
+                tag.classList.remove("cam-cut");
+                void tag.offsetWidth; // restart the animation
+                tag.classList.add("cam-cut");
+              }
+            }
             if (n++ % 3) return;
             if (distRef.current) distRef.current.textContent = String(Math.round(sample.d)).padStart(4, "0");
             if (speedRef.current) speedRef.current.textContent = String(Math.round(sample.speed));
@@ -83,7 +99,7 @@ export function Sculpture() {
             clipRef.current?.setAttribute("width", String(fx));
             cursorRef.current?.setAttribute("x1", String(fx));
             cursorRef.current?.setAttribute("x2", String(fx));
-            if (modeRef.current) modeRef.current.textContent = mode === "chase" ? "Chase cam · scroll to drive" : "Overview · live lap";
+            if (modeRef.current) modeRef.current.textContent = mode === "chase" ? `${cam.label} · scroll to drive` : "Overview · live lap";
           },
         });
         onResize();
@@ -149,10 +165,20 @@ export function Sculpture() {
               The lap, <span className="text-rosso">sculpted.</span>
             </h2>
             <p className="mt-3 max-w-xl text-sm text-on-carbon-muted md:text-base">
-              Every sample from the Data Lab, built in 3D. Wall height is speed, with a line every 20 km/h and labels at 100, 200 and 300. White is full throttle and{" "}
-              <span className="text-rosso">red is braking</span>. Scroll to ride along, then keep going to pull out.
+              Every sample from the Data Lab, built in 3D. Scroll to drive the lap and the wall rises behind the car: its height is speed, with a line every 20 km/h. White is full throttle and{" "}
+              <span className="text-rosso">red is braking</span>. Keep going to pull out and see the whole lap.
             </p>
           </div>
+        </div>
+
+        {/* broadcast camera tag */}
+        <div ref={camTagRef} className="pointer-events-none absolute right-4 top-24 hidden items-stretch overflow-hidden rounded-sm font-mono text-[10px] uppercase tracking-[0.2em] md:right-8 md:top-28 md:flex" aria-hidden>
+          <span className="flex items-center gap-1.5 bg-rosso px-2 py-1.5 font-semibold text-paper">
+            <i className="h-1.5 w-1.5 animate-pulse rounded-full bg-paper" />
+            Live
+          </span>
+          <span ref={camNumRef} className="bg-paper px-2 py-1.5 font-semibold text-ink">Cam 1</span>
+          <span ref={camNameRef} className="bg-[#141417]/90 px-2.5 py-1.5 text-paper">Chase cam</span>
         </div>
 
         {/* live telemetry strip */}
