@@ -7,9 +7,11 @@ import { film, useIntroDone, useReducedMotion } from "@/lib/hooks";
 import { pitTo } from "./Extras";
 
 // Opening film: a self-hosted, 53-second clip (muted, looping) at
-// public/media/hero.mp4 — see README "Opening film". Point NEXT_PUBLIC_HERO_VIDEO
-// at any URL to host it elsewhere; if it's missing, the designed poster stays.
+// public/media/hero.mp4 (720p) and hero-mobile.mp4 (480p, phones) — see README "Opening film".
+// Point NEXT_PUBLIC_HERO_VIDEO at any URL to host it elsewhere; if it's missing, the poster stays.
 const VIDEO_SRC = process.env.NEXT_PUBLIC_HERO_VIDEO || "/media/hero.mp4";
+const VIDEO_MOBILE = process.env.NEXT_PUBLIC_HERO_VIDEO ? null : "/media/hero-mobile.mp4";
+const POSTER = "/media/hero-poster.webp";
 const WORDS = ["Driven", "by", "data"];
 const LETTERS = WORDS.join("").length;
 
@@ -84,6 +86,10 @@ export function Hero() {
       <div className="carbon relative h-full overflow-hidden rounded-[18px]">
         {/* Poster: shows until the film is playing, and stays if it can't load */}
         <div aria-hidden className="absolute inset-0">
+          <div
+            className="absolute inset-0 scale-[1.02] bg-cover bg-center opacity-60"
+            style={{ backgroundImage: `url(${POSTER})` }}
+          />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_30%,rgba(212,0,0,0.35),transparent_60%)]" />
           <div className="absolute -left-[10%] bottom-[12%] h-[22%] w-[55%] -skew-x-[28deg] bg-rosso/90" />
           <div className="absolute -left-[10%] bottom-[8%] h-[3%] w-[40%] -skew-x-[28deg] bg-paper/80" />
@@ -99,7 +105,8 @@ export function Hero() {
             muted
             loop
             playsInline
-            preload="auto"
+            preload="metadata"
+            poster={POSTER}
             disablePictureInPicture
             aria-hidden
             tabIndex={-1}
@@ -107,6 +114,7 @@ export function Hero() {
               playing ? "opacity-100" : "opacity-0"
             }`}
           >
+            {VIDEO_MOBILE && <source src={VIDEO_MOBILE} type="video/mp4" media="(max-width: 767px)" />}
             <source src={VIDEO_SRC} type="video/mp4" />
           </video>
         )}

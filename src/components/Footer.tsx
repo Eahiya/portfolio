@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { profile } from "@/data/profile";
 
 export function Footer() {
@@ -16,7 +17,7 @@ export function Footer() {
           <a href={profile.github} target="_blank" rel="noreferrer" className="text-on-carbon-muted hover:text-paper">GitHub ↗</a>
           <a href={profile.linkedin} target="_blank" rel="noreferrer" className="text-on-carbon-muted hover:text-paper">LinkedIn ↗</a>
           <a href={`mailto:${profile.email}`} className="text-on-carbon-muted hover:text-paper">Email</a>
-          <a href="#top" className="text-rosso hover:underline">Back to grid ↑</a>
+          <Link href="/#top" className="text-rosso hover:underline">Back to grid ↑</Link>
         </div>
       </div>
       <p className="mx-auto max-w-7xl px-4 pb-8 font-mono text-[11px] text-on-carbon-muted md:px-8">

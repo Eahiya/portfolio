@@ -282,17 +282,21 @@ Projects without an `image` get a generated poster (key metric over a telemetry 
 
 ## Opening film
 
-The hero plays `public/media/hero.mp4`, which is committed with the site. If it's missing or fails to load, the hero shows its designed poster and everything else works. It's third-party footage (Formula 1), so replace it if the rights holder ever asks.
+The hero plays `public/media/hero.mp4` (720p, about 9 MB) on screens 768 px and wider, and `public/media/hero-mobile.mp4` (480p, about 4.5 MB) on phones. `public/media/hero-poster.webp` shows until the film plays. If the film is missing or fails to load, the hero keeps the poster and everything else works. It's third-party footage (Formula 1), so replace it if the rights holder ever asks.
 
-- **To swap it:** replace `public/media/hero.mp4` with another clip prepared as below.
-- **To host it elsewhere** (for example a Vercel Blob store): set `NEXT_PUBLIC_HERO_VIDEO` to its URL and redeploy.
+- **To swap it:** replace the three files with another clip prepared as below.
+- **To host it elsewhere** (for example a Vercel Blob store): set `NEXT_PUBLIC_HERO_VIDEO` to its URL and redeploy (phones then get the same file).
 
-The clip is prepared like this: first 53 s, 1080p at 30 fps, H.264 with a keyframe every 2 s (clean looping and seeking), AAC audio with a short fade-out, `+faststart` so it starts before it has fully downloaded.
+The clips are two-pass H.264 with `+faststart`, so they start before they have fully downloaded. Fast, grainy race footage needs about 1.25 Mbps at 720p to stay clean; lower than that turns blocky.
 
 ```bash
-ffmpeg -i source.mp4 -map 0:v:0 -map 0:a:0? -t 53 -vf "fps=30,scale=-2:1080" -c:v libx264 -preset slow \
-  -tune film -crf 23 -maxrate 4M -bufsize 8M -profile:v high -pix_fmt yuv420p -g 60 -keyint_min 30 -sc_threshold 0 \
-  -c:a aac -b:a 128k -af "afade=t=out:st=51.3:d=1.7" -movflags +faststart public/media/hero.mp4
+# desktop, 720p
+ffmpeg -i source.mp4 -vf scale=1280:-2 -c:v libx264 -preset slower -b:v 1250k -maxrate 2500k -bufsize 5000k -pass 1 -an -f mp4 /dev/null
+ffmpeg -i source.mp4 -vf scale=1280:-2 -c:v libx264 -preset slower -b:v 1250k -maxrate 2500k -bufsize 5000k -pass 2 \
+  -c:a aac -b:a 64k -movflags +faststart public/media/hero.mp4
+# phones, 480p: same two passes with scale=854:-2, -b:v 600k -maxrate 1200k -bufsize 2400k, -b:a 48k → hero-mobile.mp4
+# poster
+ffmpeg -ss 2 -i source.mp4 -frames:v 1 -vf scale=1920:-2 -c:v libwebp -quality 72 public/media/hero-poster.webp
 ```
 
 ---

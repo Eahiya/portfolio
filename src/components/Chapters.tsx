@@ -2,6 +2,7 @@
 
 import { motion, useMotionValue, useScroll, useTransform, type MotionValue } from "motion/react";
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "@/lib/hooks";
 import { certifications, otherAwards, projects, type Project } from "@/data/profile";
@@ -129,7 +130,7 @@ function trace(seed: string) {
 }
 
 /** Stand-in artwork until a project has a screenshot: its key number over a telemetry trace. */
-function Poster({ p }: { p: Project }) {
+export function Poster({ p }: { p: Project }) {
   const d = useMemo(() => trace(p.slug), [p.slug]);
   return (
     <div className="carbon relative flex h-full flex-col justify-between overflow-hidden p-6 md:p-8">
@@ -147,9 +148,14 @@ function Poster({ p }: { p: Project }) {
 }
 
 function Links({ p }: { p: Project }) {
-  if (!p.live && !p.repo) return null;
   return (
     <div className="flex flex-wrap gap-2">
+      <Link
+        href={`/projects/${p.slug}`}
+        className="label rounded-[10px] bg-carbon px-4 py-2.5 text-paper hover:bg-carbon-2"
+      >
+        Case study →
+      </Link>
       {p.live && (
         <a href={p.live} target="_blank" rel="noreferrer" className="label rounded-[10px] bg-rosso px-4 py-2.5 text-paper hover:bg-rosso-deep">
           Live ↗

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { Big_Shoulders, JetBrains_Mono, Titillium_Web } from "next/font/google";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const display = Titillium_Web({
@@ -21,14 +23,17 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Eahiya A — AI/ML & Data | #13",
+  metadataBase: new URL(siteUrl),
+  title: { default: "Eahiya A — AI/ML & Data | #13", template: "%s | Eahiya A #13" },
   description:
     "Portfolio of Eahiya A — AI & ML engineering student building data-driven systems, from motorsport telemetry analytics to ML race strategy.",
   openGraph: {
     title: "Eahiya A — AI/ML & Data",
     description: "Formula 1-inspired portfolio: telemetry, machine learning and race strategy.",
     type: "website",
+    siteName: "Eahiya A #13",
   },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -37,6 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <div className="page-grid" aria-hidden />
         {children}
+        <Analytics />
       </body>
     </html>
   );

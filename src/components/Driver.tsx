@@ -72,7 +72,7 @@ export function Stats() {
   const helmetIn = useInView(helmetRef, { once: true, margin: "-20%" });
 
   return (
-    <section id="stats" className="mx-auto max-w-7xl px-4 py-16 md:px-8 md:py-36">
+    <section id="stats" className="mx-auto max-w-7xl overflow-x-clip px-4 py-16 md:px-8 md:py-36">
       {/* Row 1: three staggered cards, each column drifting at its own speed */}
       <div className="grid items-start gap-6 md:grid-cols-3 md:gap-x-10 lg:gap-x-14">
         <Drift amount={40} className="md:mt-16">

@@ -10,7 +10,6 @@ export const profile = {
     "I turn raw data into race-winning decisions — from 47 million telemetry points to models that call the pit stop.",
   location: "Coimbatore, Tamil Nadu, India",
   email: "eahiyaazad@gmail.com",
-  phone: "+91 97151 44583",
   linkedin: "https://www.linkedin.com/in/eahiya-azad",
   github: "https://github.com/Eahiya",
   githubUser: "Eahiya",
@@ -42,6 +41,12 @@ export type Project = {
   repo?: string;
   /** Screenshot in /public/images, e.g. "/images/telemetry.webp". Falls back to a generated poster. */
   image?: string;
+  /** Case study page (/projects/[slug]). Anything left out falls back to the summary and bullets. */
+  problem?: string;
+  approach?: string[];
+  results?: string[];
+  /** Extra screenshots for the case study, in /public/images. */
+  screenshots?: { src: string; caption: string }[];
 };
 
 export const projects: Project[] = [
@@ -60,6 +65,17 @@ export const projects: Project[] = [
     ],
     metric: { value: "47M", label: "data points per race" },
     stack: ["Python", "PySide6", "Matplotlib", "TCP streaming"],
+    problem:
+      "A race produces gigabytes of raw timing data, but the result sheet only says who finished where. The goal: replay the whole race and explain where each driver actually won or lost time.",
+    approach: [
+      "Resample 2.5 GB of raw timing data per race onto a deterministic 5 Hz grid, played back at 25 FPS.",
+      "Classify every position change with deterministic state machines using hysteresis: on-track pass, pit cycle, retirement or race control.",
+      "Attribute lap-time deltas to individual track sections, separating strategy effects from pure pace.",
+    ],
+    results: [
+      "47 million data points per race reconstructed and replayable.",
+      "Every overtake labelled with its cause, so a position change can be explained rather than just counted.",
+    ],
   },
   {
     slug: "pit-strategy",
@@ -75,6 +91,14 @@ export const projects: Project[] = [
     ],
     metric: { value: "+17.5%", label: "strategy accuracy" },
     stack: ["XGBoost", "Random Forest", "FastAPI", "React", "Vercel"],
+    problem:
+      "When to pit is the biggest strategy call in a race. The goal: predict the optimal pit-stop window from race data, and make it usable from a browser.",
+    approach: [
+      "Train Random Forest and XGBoost models to predict optimal pit-stop timing.",
+      "Serve the models through FastAPI inference endpoints.",
+      "Build a React front end on top and deploy it live on Vercel.",
+    ],
+    results: ["+17.5% strategy accuracy.", "A full-stack simulator anyone can run in the browser."],
   },
   {
     slug: "ats",

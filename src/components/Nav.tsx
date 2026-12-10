@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { nav, profile } from "@/data/profile";
 import { useEngineEnabled, useSoundEnabled } from "@/lib/hooks";
@@ -98,7 +99,7 @@ export function Nav() {
       {/* Right-hand controls */}
       <div
         data-nav
-        className={`fixed right-5 top-5 z-50 flex items-center gap-5 transition-colors md:right-8 md:top-7 ${
+        className={`fixed right-4 top-5 z-50 flex items-center gap-3 sm:gap-5 transition-colors md:right-8 md:top-7 ${
           light ? "text-paper" : "text-ink"
         }`}
       >
@@ -144,6 +145,17 @@ export function Nav() {
             )}
           </AnimatePresence>
         </div>
+
+        <Link href="/quick-look" className="label hidden py-2 hover:text-rosso md:block">
+          Quick look
+        </Link>
+        <a
+          href={profile.resume}
+          download
+          className="label rounded-[10px] bg-rosso px-3.5 py-2.5 text-paper transition hover:bg-rosso-deep"
+        >
+          CV ↓
+        </a>
 
         <button
           onClick={() => setMenu((o) => !o)}
@@ -230,13 +242,21 @@ export function Nav() {
                     </li>
                   </ul>
                 </div>
-                <a
-                  href={profile.resume}
-                  download
-                  className="label inline-flex rounded-[10px] bg-rosso px-6 py-3.5 text-paper hover:bg-rosso-deep"
-                >
-                  Download CV ↓
-                </a>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={profile.resume}
+                    download
+                    className="label inline-flex rounded-[10px] bg-rosso px-6 py-3.5 text-paper hover:bg-rosso-deep"
+                  >
+                    Download CV ↓
+                  </a>
+                  <Link
+                    href="/quick-look"
+                    className="label inline-flex rounded-[10px] border border-ink px-6 py-3.5 hover:bg-carbon hover:text-paper"
+                  >
+                    Quick look
+                  </Link>
+                </div>
               </div>
             </div>
           </motion.div>

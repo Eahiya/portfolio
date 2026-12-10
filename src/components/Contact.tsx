@@ -7,7 +7,6 @@ import { Reveal, SectionHeader } from "./ui";
 
 const channels = [
   { k: "Email", v: profile.email, href: `mailto:${profile.email}` },
-  { k: "Phone", v: profile.phone, href: `tel:${profile.phone.replace(/\s/g, "")}` },
   { k: "LinkedIn", v: "in/eahiya-azad", href: profile.linkedin },
   { k: "GitHub", v: "@Eahiya", href: profile.github },
   { k: "Base", v: profile.location },
