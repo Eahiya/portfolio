@@ -8,7 +8,12 @@ import { sound } from "@/lib/sound";
 type Msg = { role: "user" | "assistant"; content: string; offline?: string };
 type Status = { live: boolean | null; reason?: string };
 
-const SUGGESTIONS = ["What's his best project?", "Does he know SQL?", "Is he open to internships?", "Tell me about the telemetry platform"];
+const SUGGESTIONS = [
+  "What's his best project?",
+  "Does he know SQL?",
+  "Is he open to internships?",
+  "Tell me about the telemetry platform",
+];
 
 export function EngineerChat() {
   const introDone = useIntroDone();
@@ -17,7 +22,10 @@ export function EngineerChat() {
   const inGame = in3d || onHero;
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([
-    { role: "assistant", content: "Radio check. I'm Eahiya's race engineer — ask me anything about his projects, skills or experience." },
+    {
+      role: "assistant",
+      content: "Radio check. I'm Eahiya's race engineer — ask me anything about his projects, skills or experience.",
+    },
   ]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -108,6 +116,7 @@ export function EngineerChat() {
           sound.tick();
         }}
         className="fixed bottom-4 left-4 z-40 flex items-center gap-3 rounded-full bg-carbon p-2.5 text-paper sm:pr-5 shadow-2xl ring-1 ring-line-carbon transition hover:bg-rosso"
+        aria-label="Race engineer: ask me about Eahiya"
         aria-expanded={open}
         aria-controls="engineer-panel"
       >
@@ -121,7 +130,9 @@ export function EngineerChat() {
         </span>
         <span className="hidden text-left leading-tight sm:block">
           <span className="block text-sm font-bold uppercase tracking-wide">Race engineer</span>
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.16em] text-on-carbon-muted sm:block">Ask me about Eahiya</span>
+          <span className="hidden font-mono text-[10px] uppercase tracking-[0.16em] text-on-carbon-muted sm:block">
+            Ask me about Eahiya
+          </span>
         </span>
       </motion.button>
 
@@ -145,17 +156,28 @@ export function EngineerChat() {
                     className={`h-2 w-2 rounded-full ${status.live === false ? "bg-rosso" : status.live ? "bg-green" : "bg-yellow"}`}
                   />
                   <span className={status.live === false ? "text-rosso" : "text-on-carbon-muted"}>
-                    {status.live === false ? "Offline mode · AI unavailable" : status.live ? "Live · Claude AI" : "Standing by"}
+                    {status.live === false
+                      ? "Offline mode · AI unavailable"
+                      : status.live
+                        ? "Live · Claude AI"
+                        : "Standing by"}
                   </span>
                 </p>
               </div>
-              <button onClick={() => setOpen(false)} className="text-2xl leading-none text-on-carbon-muted hover:text-paper" aria-label="Close chat">
+              <button
+                onClick={() => setOpen(false)}
+                className="text-2xl leading-none text-on-carbon-muted hover:text-paper"
+                aria-label="Close chat"
+              >
                 ×
               </button>
             </div>
 
             {status.live === false && status.reason && (
-              <div className="border-b border-rosso/40 bg-rosso/15 px-4 py-2 font-mono text-[11px] leading-relaxed text-paper" role="alert">
+              <div
+                className="border-b border-rosso/40 bg-rosso/15 px-4 py-2 font-mono text-[11px] leading-relaxed text-paper"
+                role="alert"
+              >
                 ⚠ {status.reason} Answering from the built-in timing sheets instead.
               </div>
             )}
@@ -168,8 +190,15 @@ export function EngineerChat() {
                       m.role === "user" ? "bg-rosso text-paper" : "bg-carbon-3 text-paper"
                     }`}
                   >
-                    {m.role === "assistant" && <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.18em] text-rosso">Radio ▸</span>}
-                    {m.content || (busy && i === msgs.length - 1 ? <span className="animate-pulse text-on-carbon-muted">transmitting…</span> : null)}
+                    {m.role === "assistant" && (
+                      <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.18em] text-rosso">
+                        Radio ▸
+                      </span>
+                    )}
+                    {m.content ||
+                      (busy && i === msgs.length - 1 ? (
+                        <span className="animate-pulse text-on-carbon-muted">transmitting…</span>
+                      ) : null)}
                   </div>
                 </div>
               ))}
@@ -205,7 +234,10 @@ export function EngineerChat() {
                 className="min-w-0 flex-1 rounded-lg border border-line-carbon bg-carbon-2 px-3 py-2.5 text-sm text-paper outline-none placeholder:text-on-carbon-muted focus:border-rosso"
                 aria-label="Your question"
               />
-              <button disabled={busy || !input.trim()} className="rounded-lg bg-rosso px-4 text-sm font-bold uppercase text-paper disabled:opacity-40">
+              <button
+                disabled={busy || !input.trim()}
+                className="rounded-lg bg-rosso px-4 text-sm font-bold uppercase text-paper disabled:opacity-40"
+              >
                 Send
               </button>
             </form>

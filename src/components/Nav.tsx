@@ -34,7 +34,7 @@ export function Nav() {
 
     const io = new IntersectionObserver(
       (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
-      { rootMargin: "-45% 0px -50% 0px" }
+      { rootMargin: "-45% 0px -50% 0px" },
     );
     nav.forEach((n) => {
       const el = document.getElementById(n.id);
@@ -89,7 +89,7 @@ export function Nav() {
           e.preventDefault();
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
-        aria-label={`${profile.name} — back to top`}
+        aria-label={`EA13: ${profile.name}, back to top`}
         className="notch-tl fixed left-2 top-2 z-50 flex min-w-[12.5vw] items-end justify-center gap-0.5 rounded-br-[18px] bg-paper pb-2.5 pl-3 pr-4 pt-2 md:left-3 md:top-3 md:pb-3 md:pl-4 md:pr-5"
       >
         <span className="headline text-[2.6rem] italic leading-none md:text-5xl">EA</span>
@@ -137,7 +137,9 @@ export function Nav() {
                       }`}
                     >
                       {n.label}
-                      <span className={`font-mono text-[11px] ${active === n.id ? "text-rosso" : "text-ink-faint"}`}>{n.turn}</span>
+                      <span className={`font-mono text-[11px] ${active === n.id ? "text-rosso" : "text-ink-faint"}`}>
+                        {n.turn}
+                      </span>
                     </a>
                   </li>
                 ))}
@@ -163,8 +165,12 @@ export function Nav() {
           aria-label={menu ? "Close menu" : "Open menu"}
           className="flex h-10 w-10 flex-col items-end justify-center gap-[7px]"
         >
-          <span className={`block h-[3px] rounded-full bg-current transition-all ${menu ? "w-8 translate-y-[5px] rotate-45" : "w-9"}`} />
-          <span className={`block h-[3px] rounded-full bg-current transition-all ${menu ? "w-8 -translate-y-[5px] -rotate-45" : "w-7"}`} />
+          <span
+            className={`block h-[3px] rounded-full bg-current transition-all ${menu ? "w-8 translate-y-[5px] rotate-45" : "w-9"}`}
+          />
+          <span
+            className={`block h-[3px] rounded-full bg-current transition-all ${menu ? "w-8 -translate-y-[5px] -rotate-45" : "w-7"}`}
+          />
         </button>
       </div>
 
@@ -232,13 +238,19 @@ export function Nav() {
                   <p className="label text-ink-muted">Contact</p>
                   <ul className="mt-3 space-y-2 text-lg font-semibold">
                     <li>
-                      <a href={`mailto:${profile.email}`} className="hover:text-rosso">{profile.email}</a>
+                      <a href={`mailto:${profile.email}`} className="hover:text-rosso">
+                        {profile.email}
+                      </a>
                     </li>
                     <li>
-                      <a href={profile.linkedin} target="_blank" rel="noreferrer" className="hover:text-rosso">LinkedIn ↗</a>
+                      <a href={profile.linkedin} target="_blank" rel="noreferrer" className="hover:text-rosso">
+                        LinkedIn ↗
+                      </a>
                     </li>
                     <li>
-                      <a href={profile.github} target="_blank" rel="noreferrer" className="hover:text-rosso">GitHub ↗</a>
+                      <a href={profile.github} target="_blank" rel="noreferrer" className="hover:text-rosso">
+                        GitHub ↗
+                      </a>
                     </li>
                   </ul>
                 </div>

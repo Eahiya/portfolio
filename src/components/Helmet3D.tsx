@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Helmet } from "./Helmet";
 
-type Api = ReturnType<typeof import("@/lib/helmet3d")["createHelmet"]>;
+type Api = ReturnType<(typeof import("@/lib/helmet3d"))["createHelmet"]>;
 
 /**
  * The hero helmet in real-time 3D. The SVG helmet shows first (and stays for
@@ -47,10 +47,22 @@ export function Helmet3D({ play }: { play: boolean }) {
         console.error("[helmet3d]", e);
       }
     };
-    // let the page paint first, then build the helmet
-    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    if (idle) idle(() => void boot(), { timeout: 1200 });
-    else setTimeout(() => void boot(), 300);
+    // Build the helmet only when it's about to scroll into view: three.js and the
+    // lighting setup take seconds on a phone, and must not compete with the opening.
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number })
+      .requestIdleCallback;
+    let booted = false;
+    const near = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting || booted) return;
+        booted = true;
+        near.disconnect();
+        if (idle) idle(() => void boot(), { timeout: 800 });
+        else setTimeout(() => void boot(), 100);
+      },
+      { rootMargin: "100% 0px" },
+    );
+    near.observe(el);
 
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
@@ -63,6 +75,7 @@ export function Helmet3D({ play }: { play: boolean }) {
     window.addEventListener("resize", onResize);
     return () => {
       cancelled = true;
+      near.disconnect();
       io.disconnect();
       hero.removeEventListener("pointermove", onMove as EventListener);
       window.removeEventListener("pointerup", onUp);

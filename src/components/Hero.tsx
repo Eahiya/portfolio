@@ -2,6 +2,7 @@
 
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { preload } from "react-dom";
 import { profile } from "@/data/profile";
 import { film, useIntroDone, useReducedMotion } from "@/lib/hooks";
 import { pitTo } from "./Extras";
@@ -16,6 +17,8 @@ const WORDS = ["Driven", "by", "data"];
 const LETTERS = WORDS.join("").length;
 
 export function Hero() {
+  // The poster is the first thing on screen: fetch it ahead of the scripts.
+  preload(POSTER, { as: "image", fetchPriority: "high" });
   const reduced = useReducedMotion();
   const video = useRef<HTMLVideoElement>(null);
   const section = useRef<HTMLElement>(null);
@@ -53,7 +56,7 @@ export function Hero() {
         if (e.isIntersecting) v.play().catch(() => {});
         else v.pause();
       },
-      { threshold: 0.05 }
+      { threshold: 0.05 },
     );
     if (section.current) io.observe(section.current);
 
@@ -139,7 +142,11 @@ export function Hero() {
                         className="inline-block"
                         initial={{ y: "110%" }}
                         animate={go ? { y: "0%" } : {}}
-                        transition={{ duration: 0.75, delay: 0.3 + i * 0.035 + (order / LETTERS) * 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{
+                          duration: 0.75,
+                          delay: 0.3 + i * 0.035 + (order / LETTERS) * 0.22,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
                       >
                         {ch}
                       </motion.span>
@@ -192,7 +199,9 @@ export function Hero() {
             }}
             className="label flex items-center gap-3 rounded-[12px] bg-rosso px-5 py-3.5 text-paper transition hover:bg-rosso-deep"
           >
-            <span aria-hidden className="text-base leading-none">+</span>
+            <span aria-hidden className="text-base leading-none">
+              +
+            </span>
             Meet the engineer
           </a>
         </div>

@@ -9,7 +9,7 @@ export function SubPage({ back, children }: { back: { href: string; label: strin
     <>
       <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 md:px-8">
-          <Link href="/" aria-label={`${profile.name} — home`} className="flex items-end gap-0.5">
+          <Link href="/" aria-label={`EA13: ${profile.name}, home`} className="flex items-end gap-0.5">
             <span className="headline text-4xl italic leading-none">EA</span>
             <span className="headline text-4xl italic leading-none text-rosso">13</span>
           </Link>
