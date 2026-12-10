@@ -13,6 +13,39 @@ const SEEN_KEY = "ea13:loaded";
 // Read once per page load, so a preloader that remounts (or is swapped for another)
 // doesn't count as a second visit.
 let seen: boolean | null = null;
+// Set once the preloader has played in this document, so coming back to the
+// home page from a case study doesn't run it (and lock the scroll) again.
+let played = false;
+
+/** The page was reached by an in-app link (not a fresh load of this URL), or the intro already ran. */
+function arrivedInApp() {
+  if (played) return true;
+  const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  if (!nav) return false;
+  try {
+    return new URL(nav.name).pathname !== window.location.pathname;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Jump to the section named in the URL hash once the page has its final layout.
+ * The pinned sections size themselves after mount (and again when fonts load), so
+ * the browser's own jump lands too early, inside the manifesto or the sculpture.
+ */
+export function landOnHash() {
+  const id = decodeURIComponent(window.location.hash.slice(1));
+  if (!id) return;
+  const go = () => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: "instant" as ScrollBehavior, block: "start" });
+  };
+  const settle = () => requestAnimationFrame(() => requestAnimationFrame(go));
+  settle();
+  document.fonts?.ready.then(settle);
+}
+
 function seenBefore() {
   if (seen === null) {
     try {
@@ -32,13 +65,20 @@ function seenBefore() {
  * the phase to "gone" when that's finished.
  */
 export function useLoader() {
-  const [phase, setPhase] = useState<LoaderPhase>("load");
+  // In-app arrivals never show it, not even for a frame (a fresh load always starts at "load", so hydration matches).
+  const [phase, setPhase] = useState<LoaderPhase>(() =>
+    typeof window !== "undefined" && arrivedInApp() ? "gone" : "load",
+  );
   const [shown, setShown] = useState(0);
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) {
+    if (reduced || arrivedInApp()) {
+      played = true;
       intro.done();
+      // In-app arrival: land on the linked section, or start at the top (the film).
+      if (window.location.hash) landOnHash();
+      else window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
       const t = setTimeout(() => setPhase("gone"), 0);
       return () => clearTimeout(t);
     }
@@ -49,7 +89,11 @@ export function useLoader() {
   }, []);
 
   useEffect(() => {
-    if (phase === "exit") document.documentElement.style.overflow = "";
+    if (phase === "exit") {
+      played = true;
+      document.documentElement.style.overflow = "";
+      landOnHash();
+    }
   }, [phase]);
 
   useEffect(() => {
