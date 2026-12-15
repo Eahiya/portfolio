@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { sendMessage, type ContactState } from "@/app/actions";
+import { useActionState, useState, type FormEvent } from "react";
+import { sendMessage, type ContactFields, type ContactState } from "@/app/actions";
 import { profile } from "@/data/profile";
 import { Reveal, SectionHeader } from "./ui";
 
@@ -15,11 +15,66 @@ const channels = [
 const field =
   "mt-1.5 w-full rounded-md border border-line bg-paper px-4 py-3 text-base outline-none transition placeholder:text-ink-faint focus:border-carbon focus:ring-2 focus:ring-rosso-soft";
 
-export function Contact() {
+const mailto = (f: ContactFields) =>
+  `mailto:${profile.email}?subject=${encodeURIComponent(f.subject || `Hello from ${f.name}`)}&body=${encodeURIComponent(
+    `${f.message}\n\n${f.name}\n${f.email}`,
+  )}`;
+
+/** Shown when the message can't be sent from the site: send the same text by email, or copy it. */
+function EmailFallback({ fields, reason }: { fields: ContactFields; reason: string }) {
+  const [copied, setCopied] = useState<"" | "message" | "address">("");
+  const copy = async (what: "message" | "address") => {
+    const text =
+      what === "address"
+        ? profile.email
+        : `To: ${profile.email}\nSubject: ${fields.subject || `Hello from ${fields.name}`}\n\n${fields.message}\n\n${fields.name}\n${fields.email}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+      setTimeout(() => setCopied(""), 2500);
+    } catch {
+      window.prompt("Copy this:", text);
+    }
+  };
+  const btn =
+    "rounded-md border border-carbon px-4 py-2.5 text-sm font-bold uppercase tracking-wide transition hover:bg-carbon hover:text-paper";
+  return (
+    <div role="status" className="mt-6 rounded-lg border-l-4 border-rosso bg-paper-2 p-5">
+      <p className="font-semibold">{reason} Your message is still here. Send it by email instead:</p>
+      <p className="mt-1 break-all font-mono text-sm text-ink-muted">{profile.email}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <a href={mailto(fields)} className={`${btn} bg-carbon text-paper hover:bg-rosso hover:border-rosso`}>
+          Open in email app →
+        </a>
+        <button type="button" onClick={() => copy("message")} className={btn}>
+          {copied === "message" ? "Copied ✓" : "Copy message"}
+        </button>
+        <button type="button" onClick={() => copy("address")} className={btn}>
+          {copied === "address" ? "Copied ✓" : "Copy address"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** `ready` is false until RESEND_API_KEY is set: the form then goes straight to the email fallback. */
+export function Contact({ ready }: { ready: boolean }) {
   const [state, action, pending] = useActionState<ContactState, FormData>(sendMessage, {
     status: "idle",
     message: "",
   });
+  const [offline, setOffline] = useState<ContactFields | null>(null);
+  const fields = offline ?? state.fields;
+  const fallback = offline ? "The form isn't connected yet." : state.status === "fallback" ? state.message : "";
+
+  const sendLocally = (e: FormEvent<HTMLFormElement>) => {
+    if (ready) return;
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    if (String(f.get("company") ?? "")) return;
+    const get = (k: string) => String(f.get(k) ?? "").trim();
+    setOffline({ name: get("name"), email: get("email"), subject: get("subject"), message: get("message") });
+  };
 
   return (
     <section id="contact" className="mx-auto max-w-7xl px-4 py-24 md:px-8 md:py-32">
@@ -66,27 +121,27 @@ export function Contact() {
         </Reveal>
 
         <Reveal delay={0.08}>
-          <form action={action} className="rounded-xl border border-line bg-paper p-6 md:p-8">
+          <form action={action} onSubmit={sendLocally} className="rounded-xl border border-line bg-paper p-6 md:p-8">
             <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.18em] text-ink-muted">
               <span className="h-2 w-2 animate-pulse rounded-full bg-rosso" /> Channel open
             </div>
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
               <label className="block text-sm font-semibold">
                 Name
-                <input name="name" required autoComplete="name" className={field} placeholder="Your name" />
+                <input name="name" defaultValue={fields?.name} required autoComplete="name" className={field} placeholder="Your name" />
               </label>
               <label className="block text-sm font-semibold">
                 Email
-                <input name="email" type="email" required autoComplete="email" className={field} placeholder="you@company.com" />
+                <input name="email" defaultValue={fields?.email} type="email" required autoComplete="email" className={field} placeholder="you@company.com" />
               </label>
             </div>
             <label className="mt-5 block text-sm font-semibold">
               Subject
-              <input name="subject" className={field} placeholder="Internship opportunity, collaboration…" />
+              <input name="subject" defaultValue={fields?.subject} className={field} placeholder="Internship opportunity, collaboration…" />
             </label>
             <label className="mt-5 block text-sm font-semibold">
               Message
-              <textarea name="message" required rows={5} className={`${field} resize-y`} placeholder="What's the plan?" />
+              <textarea name="message" defaultValue={fields?.message} minLength={10} required rows={5} className={`${field} resize-y`} placeholder="What's the plan?" />
             </label>
             {/* honeypot */}
             <input name="company" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
@@ -98,7 +153,7 @@ export function Contact() {
               >
                 {pending ? "Transmitting…" : "Send message →"}
               </button>
-              {state.message && (
+              {state.message && state.status !== "fallback" && (
                 <p
                   role="status"
                   className={`text-sm font-semibold ${state.status === "ok" ? "text-green" : "text-rosso"}`}
@@ -107,6 +162,7 @@ export function Contact() {
                 </p>
               )}
             </div>
+            {fields && fallback && <EmailFallback fields={fields} reason={fallback} />}
           </form>
         </Reveal>
       </div>

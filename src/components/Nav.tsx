@@ -82,6 +82,14 @@ export function Nav() {
         <div className="h-full bg-rosso transition-[width] duration-150" style={{ width: `${progress * 100}%` }} />
       </div>
 
+      {/* Phones: once past the hero, a solid bar behind the logo and controls so text doesn't scroll into them */}
+      <div
+        aria-hidden
+        className={`fixed inset-x-0 top-0 z-40 h-[4.25rem] border-b border-line bg-paper/95 backdrop-blur transition-opacity duration-200 md:hidden ${
+          overHero || menu ? "pointer-events-none opacity-0" : "opacity-100"
+        }`}
+      />
+
       {/* Logo tab, notched into the hero frame's corner */}
       <a
         href="#top"
@@ -182,7 +190,7 @@ export function Nav() {
             animate={{ clipPath: "inset(0 0 0% 0)" }}
             exit={{ clipPath: "inset(0 0 100% 0)" }}
             transition={{ duration: 0.5, ease: [0.76, 0, 0.24, 1] }}
-            className="fixed inset-0 z-40 overflow-y-auto bg-paper"
+            className="fixed inset-0 z-[45] overflow-y-auto bg-paper"
           >
             <div className="mx-auto grid min-h-full max-w-7xl gap-12 px-4 pb-10 pt-28 md:grid-cols-[1.4fr_1fr] md:px-8">
               <ol className="space-y-1">

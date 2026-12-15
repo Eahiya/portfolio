@@ -75,7 +75,7 @@ export function SectionHeader({
           {sector} · T{Number(index)}
         </span>
       </div>
-      <h2 className="headline mt-6 text-6xl md:text-8xl lg:text-[8.5rem]">{title}</h2>
+      <h2 className="headline mt-6 text-[min(3.75rem,15vw)] md:text-8xl lg:text-[8.5rem]">{title}</h2>
       {intro && <p className={`mt-5 max-w-2xl text-lg ${muted}`}>{intro}</p>}
     </Reveal>
   );

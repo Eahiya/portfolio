@@ -46,7 +46,7 @@ export default function Home() {
         >
           <GithubStats />
         </Suspense>
-        <Contact />
+        <Contact ready={Boolean(process.env.RESEND_API_KEY)} />
       </main>
       <Footer />
       <Dashboard />

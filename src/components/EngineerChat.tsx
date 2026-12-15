@@ -21,6 +21,19 @@ export function EngineerChat() {
   const onHero = useSectionInView("top", 0.3);
   const inGame = in3d || onHero;
   const [open, setOpen] = useState(false);
+  // Phones: tuck the button away while scrolling down so it doesn't cover text and links; back on scroll up.
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 12) return;
+      setTucked(y > last && y > 200 && window.innerWidth < 768);
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const [msgs, setMsgs] = useState<Msg[]>([
     {
       role: "assistant",
@@ -108,8 +121,8 @@ export function EngineerChat() {
     <>
       <motion.button
         initial={{ opacity: 0, y: 30 }}
-        animate={introDone && (!inGame || open) ? { opacity: 1, y: 0 } : { opacity: 0, y: 30 }}
-        style={{ pointerEvents: introDone && (!inGame || open) ? "auto" : "none" }}
+        animate={introDone && ((!inGame && !tucked) || open) ? { opacity: 1, y: 0 } : { opacity: 0, y: 30 }}
+        style={{ pointerEvents: introDone && ((!inGame && !tucked) || open) ? "auto" : "none" }}
         onClick={() => {
           setOpen((o) => !o);
           sound.unlock();

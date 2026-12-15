@@ -2,7 +2,9 @@
 
 import { profile } from "@/data/profile";
 
-export type ContactState = { status: "idle" | "ok" | "error"; message: string };
+export type ContactFields = { name: string; email: string; subject: string; message: string };
+// "fallback": the message couldn't be sent from here, so the form offers email or copy instead.
+export type ContactState = { status: "idle" | "ok" | "error" | "fallback"; message: string; fields?: ContactFields };
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
@@ -17,17 +19,14 @@ export async function sendMessage(_prev: ContactState, form: FormData): Promise<
   const subject = String(form.get("subject") ?? "").trim().slice(0, 150);
   const message = String(form.get("message") ?? "").trim().slice(0, 5000);
 
-  if (!name || !email || !message) return { status: "error", message: "Name, email and message are required." };
-  if (!isEmail(email)) return { status: "error", message: "That email address doesn't look right." };
-  if (message.length < 10) return { status: "error", message: "Message is a little short — add some detail?" };
+  // Hand the fields back with every non-success result: React resets the form after the action runs.
+  const fields = { name, email, subject, message };
+  if (!name || !email || !message) return { status: "error", message: "Name, email and message are required.", fields };
+  if (!isEmail(email)) return { status: "error", message: "That email address doesn't look right.", fields };
+  if (message.length < 10) return { status: "error", message: "Message is a little short — add some detail?", fields };
 
   const key = process.env.RESEND_API_KEY;
-  if (!key) {
-    return {
-      status: "error",
-      message: `The form isn't connected yet — please email ${profile.email} directly.`,
-    };
-  }
+  if (!key) return { status: "fallback", message: "Couldn't send from here.", fields };
 
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -44,6 +43,6 @@ export async function sendMessage(_prev: ContactState, form: FormData): Promise<
     if (!res.ok) throw new Error(String(res.status));
     return { status: "ok", message: "Copy that — message received. I'll get back to you soon." };
   } catch {
-    return { status: "error", message: `Couldn't send right now — please email ${profile.email}.` };
+    return { status: "fallback", message: "Couldn't send right now.", fields };
   }
 }
