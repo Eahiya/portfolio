@@ -3,7 +3,7 @@ import { profile } from "@/data/profile";
 
 export function Footer() {
   return (
-    <footer className="carbon">
+    <footer className="carbon print:hidden">
       <div className="stripe h-2 w-full opacity-90" />
       <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-14 md:flex-row md:items-end md:justify-between md:px-8">
         <div>

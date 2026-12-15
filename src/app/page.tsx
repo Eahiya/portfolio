@@ -9,6 +9,7 @@ import { Cursor, EasterEggs, Toasts } from "@/components/Extras";
 import { Footer } from "@/components/Footer";
 import { GithubStats } from "@/components/GithubStats";
 import { Hero } from "@/components/Hero";
+import { JsonLd, profilePage } from "@/components/JsonLd";
 import { Nav } from "@/components/Nav";
 import { Preloader } from "@/components/Preloader";
 import { RaceLine } from "@/components/RaceLine";
@@ -18,6 +19,7 @@ import { StrategyLab } from "@/components/StrategyLab";
 export default function Home() {
   return (
     <>
+      <JsonLd data={profilePage("/")} />
       <Preloader />
       <Nav />
       <RaceLine />

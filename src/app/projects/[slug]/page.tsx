@@ -3,7 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Poster } from "@/components/Chapters";
+import { JsonLd, person } from "@/components/JsonLd";
 import { SubPage } from "@/components/SubPage";
+import { siteUrl } from "@/lib/site";
 import { profile, projects } from "@/data/profile";
 
 export function generateStaticParams() {
@@ -60,6 +62,19 @@ export default async function CaseStudy({ params }: PageProps<"/projects/[slug]"
 
   return (
     <SubPage back={{ href: "/#projects", label: "All projects" }}>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "CreativeWork",
+          name: p.name,
+          description: p.summary,
+          url: `${siteUrl}/projects/${p.slug}`,
+          genre: p.category,
+          keywords: p.stack.join(", "),
+          author: person,
+          ...(p.live || p.repo ? { sameAs: [p.live, p.repo].filter(Boolean) } : {}),
+        }}
+      />
       <article className="mx-auto max-w-7xl px-4 pb-24 pt-12 md:px-8 md:pt-20">
         <p className="label flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="text-rosso">Case study {String(i + 1).padStart(2, "0")}</span>

@@ -301,3 +301,21 @@ body {
 
 /* Preloader: hidden for reduced motion */
 @media (prefers-reduced-motion: reduce) { .preloader { display: none; } }
+
+/* Paper: Quick look prints as a one-page summary (site chrome is hidden with print: utilities). */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    font-size: 12px;
+  }
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    box-shadow: none !important;
+  }
+}
