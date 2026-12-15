@@ -72,6 +72,7 @@
 }
 
 html {
+  overflow-x: clip;
   scroll-behavior: smooth;
   scroll-padding-top: 5rem;
 }
@@ -185,10 +186,9 @@ body {
 
 /* Faint perspective grid behind the whole page, like a technical drawing */
 .page-grid {
-  position: fixed;
+  /* absolute inside a fixed, clipped wrapper: a fixed box this big lets phones pan sideways into it */
+  position: absolute;
   inset: -40vh -40vw;
-  z-index: -1;
-  pointer-events: none;
   background-image:
     linear-gradient(rgba(20, 20, 23, 0.045) 1px, transparent 1px),
     linear-gradient(90deg, rgba(20, 20, 23, 0.045) 1px, transparent 1px);

@@ -40,7 +40,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" data-theme="light" className={`${display.variable} ${headline.variable} ${mono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <div className="page-grid" aria-hidden />
+        <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
+          <div className="page-grid" />
+        </div>
         {children}
         <Analytics />
       </body>
