@@ -207,3 +207,55 @@ export function formatLap(sec: number) {
   const s = sec - m * 60;
   return `${m}:${s.toFixed(3).padStart(6, "0")}`;
 }
+
+/** How much quicker the reference ("best") lap is over the whole lap, in seconds. */
+export const GHOST_GAIN = 0.214;
+
+/**
+ * The reference lap raced by the ghost car: it brakes later and carries more speed
+ * into the corners, but has a little less top speed on the straights. Returns its
+ * elapsed time at each sample (index N is the finish line), scaled so the whole
+ * lap is GHOST_GAIN quicker than `lap`.
+ */
+export function ghostTimes(lap: Lap): Float64Array {
+  const { samples, lapTime } = lap;
+  const N = samples.length;
+  const gT = new Float64Array(N + 1);
+  for (let k = 1; k <= N; k++) {
+    const s = samples[k - 1];
+    const dt = (k < N ? samples[k].t : lapTime) - s.t;
+    // > 1: the ghost is quicker here
+    const pace = s.brake > 0 ? 1.1 : s.throttle < 100 ? 1.01 : 0.982;
+    gT[k] = gT[k - 1] + dt / pace;
+  }
+  // Spread the difference from the target over the lap, in proportion to time.
+  const k0 = (lapTime - GHOST_GAIN) / gT[N];
+  for (let k = 1; k <= N; k++) gT[k] *= k0;
+  return gT;
+}
+
+/** Elapsed time at a distance along the lap, interpolated between samples. */
+export function timeAt(lap: Lap, times: ArrayLike<number> | null, dist: number) {
+  const N = lap.samples.length;
+  const f = Math.min(N, Math.max(0, (dist / lap.length) * N));
+  const i = Math.min(N - 1, Math.floor(f));
+  const t0 = times ? times[i] : lap.samples[i].t;
+  const t1 = times ? times[i + 1] : i + 1 < N ? lap.samples[i + 1].t : lap.lapTime;
+  return t0 + (t1 - t0) * (f - i);
+}
+
+/** Distance along the lap reached at an elapsed time, on the given time table. */
+export function distAt(lap: Lap, times: ArrayLike<number>, t: number) {
+  const N = lap.samples.length;
+  if (t <= 0) return 0;
+  if (t >= times[N]) return lap.length;
+  let lo = 0,
+    hi = N;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (times[mid] <= t) lo = mid;
+    else hi = mid;
+  }
+  const f = (t - times[lo]) / Math.max(1e-6, times[lo + 1] - times[lo]);
+  return ((lo + f) / N) * lap.length;
+}

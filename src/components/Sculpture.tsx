@@ -25,6 +25,7 @@ export function Sculpture() {
   const camTagRef = useRef<HTMLDivElement>(null);
   const camNameRef = useRef<HTMLSpanElement>(null);
   const camNumRef = useRef<HTMLSpanElement>(null);
+  const deltaRef = useRef<HTMLSpanElement>(null);
 
   // circuit map and full-lap speed trace for the dashboard strip
   const hud = useMemo(() => {
@@ -73,7 +74,7 @@ export function Sculpture() {
         let camId: number | null = null;
         scene = createSculpture(cv, lap, {
           reducedMotion,
-          onFrame: ({ sample, mode, cam }) => {
+          onFrame: ({ sample, mode, cam, delta }) => {
             // a TV-style tag slides in on every camera cut
             if (cam.id !== camId) {
               camId = cam.id;
@@ -93,6 +94,13 @@ export function Sculpture() {
             if (thrRef.current) thrRef.current.style.transform = `scaleX(${sample.throttle / 100})`;
             if (brkRef.current) brkRef.current.style.transform = `scaleX(${sample.brake / 100})`;
             if (cornerRef.current) cornerRef.current.textContent = cornerText(sample);
+            const dEl = deltaRef.current;
+            if (dEl) {
+              // F1 TV convention: red when behind the reference lap, green when ahead
+              const r = Math.round(delta * 1000) / 1000;
+              dEl.textContent = `${r > 0 ? "+" : r < 0 ? "−" : "±"}${Math.abs(r).toFixed(3)}`;
+              dEl.style.color = r > 0 ? "#ff3b30" : r < 0 ? "#2fd36b" : "";
+            }
             dotRef.current?.setAttribute("cx", String(sample.x));
             dotRef.current?.setAttribute("cy", String(-sample.y));
             const fx = (sample.d / hud.length) * 1000;
@@ -185,8 +193,20 @@ export function Sculpture() {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0e0e11] via-[#0e0e11]/80 to-transparent pb-6 pt-16">
           <div className="mx-auto max-w-7xl px-4 md:px-8">
             <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.2em] text-on-carbon-muted">
-              <span ref={modeRef}>Chase cam · scroll to drive</span>
-              <span className="hidden gap-4 sm:flex">
+              <span ref={modeRef} className="min-w-0 truncate">
+                Chase cam · scroll to drive
+              </span>
+              <span className="flex shrink-0 items-center gap-4">
+                <span className="flex items-center gap-2 rounded-sm border border-line-carbon bg-[#141417]/90 px-2 py-1">
+                  <i className="h-2 w-2 rounded-full border border-[#dfe6ff] bg-[#dfe6ff]/30" aria-hidden />
+                  <span className="hidden sm:inline">Ghost · best lap Δ</span>
+                  <span className="sm:hidden">Δ best</span>
+                  <span ref={deltaRef} className="text-xs font-bold tabular text-paper">
+                    ±0.000
+                  </span>
+                </span>
+              </span>
+              <span className="hidden gap-4 lg:flex">
                 <span className="flex items-center gap-1.5"><i className="h-2 w-2 bg-paper" />Full throttle</span>
                 <span className="flex items-center gap-1.5"><i className="h-2 w-2 bg-[#6b6b75]" />Lift</span>
                 <span className="flex items-center gap-1.5"><i className="h-2 w-2 bg-rosso" />Braking</span>

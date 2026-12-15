@@ -14,7 +14,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { createCar } from "./f1car";
-import type { Lap, Sample } from "./telemetry";
+import { distAt, ghostTimes, timeAt, type Lap, type Sample } from "./telemetry";
 
 const W = 13; // track width
 const KERB = 1.4;
@@ -27,7 +27,13 @@ const CHASE_END = 0.62; // scroll fraction where the chase cam hands over
 const BUILD = 18; // metres behind the car over which the freshly sculpted wall rises to full height
 
 export type CamKind = "chase" | "onboard" | "trackside" | "heli";
-export type SculptureFrame = { sample: Sample; mode: "chase" | "overview"; cam: { kind: CamKind; label: string; id: number } };
+export type SculptureFrame = {
+  sample: Sample;
+  mode: "chase" | "overview";
+  cam: { kind: CamKind; label: string; id: number };
+  /** Seconds behind (+) or ahead (−) of the ghost's best lap at this point of the lap. */
+  delta: number;
+};
 
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat = true) {
   const cv = document.createElement("canvas");
@@ -729,6 +735,21 @@ export function createSculpture(
   scene.add(rearLight, frontLight);
   let drs = 0;
 
+  // ---------- the ghost: the best lap, raced alongside ----------
+  // A see-through car where the reference lap is at the same moment, ahead or behind.
+  const ghost = createCar({ ghost: true });
+  ghost.group.scale.setScalar(CAR_SCALE);
+  scene.add(ghost.group);
+  const ghostT = ghostTimes(lap);
+  const ghostMats = new Set<THREE.Material>();
+  ghost.group.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+    if (m && m !== ghost.brakeGlow && m !== ghost.rainLight) ghostMats.add(m);
+  });
+  const ghostBase = new Map([...ghostMats].map((m) => [m, m.opacity]));
+  ghost.rainLight.color.setRGB(0.5, 0.6, 0.9);
+  let ghostLastDist = 0;
+
   // two real spotlights borrowed from the floodlights nearest the car
   const spots = [0, 1].map(() => {
     const sp = new THREE.SpotLight(0xfff0d8, 0, 0, 0.55, 0.7, 2);
@@ -988,6 +1009,29 @@ export function createSculpture(
     if (braking || Math.floor(time * 6) % 2 === 0) car.rainLight.color.setRGB(2.6, 0.12, 0.06);
     else car.rainLight.color.setRGB(0.2, 0, 0);
 
+    // the ghost: same elapsed time on the best lap; fades as we pull out to the overview
+    const carT = timeAt(lap, null, dist);
+    const delta = carT - timeAt(lap, ghostT, dist);
+    const gDist = distAt(lap, ghostT, carT) % lap.length;
+    const gf = (gDist / lap.length) * N;
+    const gi = Math.floor(gf);
+    const gp = L[wrap(gi)].clone().lerp(L[wrap(gi + 1)], gf - gi);
+    const gAhead = L[wrap(gi + 3)].clone().sub(L[wrap(gi - 1)]).setY(0).normalize();
+    ghost.group.position.copy(gp);
+    ghost.group.lookAt(gp.clone().add(gAhead));
+    let gMoved = gDist - ghostLastDist;
+    if (gMoved < -lap.length / 2) gMoved += lap.length;
+    if (gMoved > lap.length / 2) gMoved -= lap.length;
+    ghostLastDist = gDist;
+    ghost.spin.forEach((w) => (w.rotation.x += gMoved / ghost.wheelRadius));
+    const gSteer = Math.max(-0.35, Math.min(0.35, Math.atan(3.6 * sN[wrap(gi)]) * 1.6));
+    ghost.steer.forEach((g) => (g.rotation.y = gSteer));
+    // fade with the overview, and when the two cars overlap so they don't z-fight
+    const overlap = Math.min(1, gp.distanceTo(p) / 6);
+    const gFade = (1 - e) * (0.35 + 0.65 * overlap);
+    ghost.group.visible = gFade > 0.02;
+    for (const [m, o] of ghostBase) m.opacity = o * gFade;
+
     // the wall exists behind the car
     const wallDist = chase * lap.length * 0.999;
     wallU.uDist.value = wallDist;
@@ -1150,7 +1194,12 @@ export function createSculpture(
 
     if (composer) composer.render(dt);
     else renderer.render(scene, camera);
-    opts.onFrame?.({ sample, mode: e > 0.5 ? "overview" : "chase", cam: { kind: seg.kind, label: e > 0.5 ? "Overview · live lap" : seg.label, id: e > 0.5 ? -1 : seg.id } });
+    opts.onFrame?.({
+      sample,
+      mode: e > 0.5 ? "overview" : "chase",
+      cam: { kind: seg.kind, label: e > 0.5 ? "Overview · live lap" : seg.label, id: e > 0.5 ? -1 : seg.id },
+      delta,
+    });
     if (running) raf = requestAnimationFrame(frame);
   }
 
