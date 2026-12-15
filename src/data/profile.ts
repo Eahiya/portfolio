@@ -65,6 +65,7 @@ export const projects: Project[] = [
     ],
     metric: { value: "47M", label: "data points per race" },
     stack: ["Python", "PySide6", "Matplotlib", "TCP streaming"],
+    repo: "https://github.com/Eahiya/f1-race-replay",
     problem:
       "A race produces gigabytes of raw timing data, but the result sheet only says who finished where. The goal: replay the whole race and explain where each driver actually won or lost time.",
     approach: [
@@ -91,6 +92,7 @@ export const projects: Project[] = [
     ],
     metric: { value: "+17.5%", label: "strategy accuracy" },
     stack: ["XGBoost", "Random Forest", "FastAPI", "React", "Vercel"],
+    live: "https://f1-strategy-platform.vercel.app/lab",
     problem:
       "When to pit is the biggest strategy call in a race. The goal: predict the optimal pit-stop window from race data, and make it usable from a browser.",
     approach: [
@@ -110,6 +112,7 @@ export const projects: Project[] = [
     bullets: [],
     metric: { value: "NLP", label: "resume ↔ JD alignment" },
     stack: ["Python", "NLP", "LLMs", "Vercel"],
+    live: "https://neurahire-career-intelligence.vercel.app/",
   },
   {
     slug: "uber",
