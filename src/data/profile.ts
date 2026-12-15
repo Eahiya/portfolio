@@ -126,6 +126,7 @@ export const projects: Project[] = [
     bullets: [],
     metric: { value: "100K+", label: "ride records" },
     stack: ["Pandas", "NumPy", "Matplotlib"],
+    live: "https://uberlytics.netlify.app/",
   },
   {
     slug: "auto",
