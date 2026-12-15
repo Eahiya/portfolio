@@ -268,7 +268,20 @@ export function Certifications() {
             <TabCard tab={c.issuer} className="flex h-[calc(100%-2rem)] flex-col justify-between gap-8 p-4 pb-5">
               <p className="headline text-4xl">{c.name}</p>
               <div className="flex items-end justify-between">
-                <span className="label text-ink-muted">{c.date || "Completed"}</span>
+                <span className="flex flex-col gap-2">
+                  <span className="label text-ink-muted">{c.date || "Completed"}</span>
+                  {c.link && (
+                    <a
+                      href={c.link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="label text-rosso underline-offset-4 hover:underline"
+                      aria-label={`Verify ${c.name} (${c.issuer}) on Coursera`}
+                    >
+                      Verify ↗
+                    </a>
+                  )}
+                </span>
                 <span className="headline text-5xl text-ink/15">{String(i + 1).padStart(2, "0")}</span>
               </div>
             </TabCard>

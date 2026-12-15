@@ -252,12 +252,38 @@ export const otherAwards = [
   "School Pupil Leader, Holy Cross Institutions (2023–2024)",
 ];
 
-export const certifications = [
-  { name: "IBM Data Science Professional Certificate", issuer: "IBM", date: "Aug 2025" },
-  { name: "SpaceX Landing Prediction Capstone", issuer: "IBM", date: "Aug 2025" },
-  { name: "Databases and SQL for Data Science with Python", issuer: "IBM", date: "Jul 2025" },
-  { name: "Practical Machine Learning", issuer: "Johns Hopkins University", date: "Jan 2025" },
-  { name: "Generative AI with Large Language Models", issuer: "DeepLearning.AI & AWS", date: "Sep 2024" },
+// `link`: the issuer's verification page, shown as "Verify ↗" on the card.
+export const certifications: { name: string; issuer: string; date: string; link?: string }[] = [
+  {
+    name: "IBM Data Science Professional Certificate",
+    issuer: "IBM",
+    date: "Aug 2025",
+    link: "https://www.coursera.org/account/accomplishments/professional-cert/44AOQMHDW5NX",
+  },
+  {
+    name: "SpaceX Landing Prediction Capstone",
+    issuer: "IBM",
+    date: "Aug 2025",
+    link: "https://www.coursera.org/account/accomplishments/verify/4ANA2L98S8XN",
+  },
+  {
+    name: "Databases and SQL for Data Science with Python",
+    issuer: "IBM",
+    date: "Jul 2025",
+    link: "https://www.coursera.org/account/accomplishments/verify/A1HTQDTLDEIM",
+  },
+  {
+    name: "Practical Machine Learning",
+    issuer: "Johns Hopkins University",
+    date: "Jan 2025",
+    link: "https://www.coursera.org/account/accomplishments/verify/PFMJVJWMR8PA",
+  },
+  {
+    name: "Generative AI with Large Language Models",
+    issuer: "DeepLearning.AI & AWS",
+    date: "Sep 2024",
+    link: "https://www.coursera.org/account/accomplishments/verify/O5SHOXC1U8M8",
+  },
   { name: "Generative Artificial Intelligence Programme", issuer: "IIT Guwahati", date: "" },
 ];
 
