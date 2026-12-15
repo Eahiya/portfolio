@@ -93,6 +93,7 @@ export const projects: Project[] = [
     metric: { value: "+17.5%", label: "strategy accuracy" },
     stack: ["XGBoost", "Random Forest", "FastAPI", "React", "Vercel"],
     live: "https://f1-strategy-platform.vercel.app/lab",
+    repo: "https://github.com/Eahiya/f1-strategy-intelligence",
     problem:
       "When to pit is the biggest strategy call in a race. The goal: predict the optimal pit-stop window from race data, and make it usable from a browser.",
     approach: [
@@ -113,6 +114,7 @@ export const projects: Project[] = [
     metric: { value: "NLP", label: "resume ↔ JD alignment" },
     stack: ["Python", "NLP", "LLMs", "Vercel"],
     live: "https://neurahire-career-intelligence.vercel.app/",
+    repo: "https://github.com/Eahiya/neurahire-career-intelligence",
   },
   {
     slug: "uber",
