@@ -284,7 +284,12 @@ export const certifications: { name: string; issuer: string; date: string; link?
     date: "Sep 2024",
     link: "https://www.coursera.org/account/accomplishments/verify/O5SHOXC1U8M8",
   },
-  { name: "Generative Artificial Intelligence Programme", issuer: "IIT Guwahati", date: "" },
+  {
+    name: "Generative Artificial Intelligence Programme",
+    issuer: "IIT Guwahati",
+    date: "",
+    link: "https://www.coursera.org/account/accomplishments/verify/ORV78ZIU5I66",
+  },
 ];
 
 // Page order = the lap. Each section is a corner on the racing line.
